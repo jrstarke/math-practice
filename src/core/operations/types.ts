@@ -10,6 +10,10 @@ export interface Step {
   ghosts: Ghost[];
   picture?: PictureState;
   passOnly?: boolean;
+  /** A tap-choice value to dim. */
+  dim?: number;
+  /** Show the answer as solved. */
+  solved?: true;
 }
 
 export interface RevealState {
@@ -18,6 +22,8 @@ export interface RevealState {
   scratch: Record<number, string>;
   ghosts: Record<number, number>;
   picture?: PictureState;
+  dimmed: number[];
+  solved: boolean;
 }
 
 export interface PicturePart {

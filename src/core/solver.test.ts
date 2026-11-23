@@ -64,7 +64,7 @@ test('12 − 7 has no step for the zero tens after the borrow', () => {
 
 test('revealState merges only the first N steps', () => {
   const s = solve({ op: '-', a: 432, b: 178, level: 8 });
-  expect(revealState(s, 0)).toEqual({ column: null, text: '', scratch: {}, ghosts: {} });
+  expect(revealState(s, 0)).toEqual({ column: null, text: '', scratch: {}, ghosts: {}, dimmed: [], solved: false });
   expect(revealState(s, 1).column).toBe(0);
   expect(revealState(s, 1).text).toBe(s[0].text);
 });

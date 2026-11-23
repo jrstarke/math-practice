@@ -1,5 +1,6 @@
 import type { Problem } from './types';
 import { OPS } from './operations/registry';
+import { solveBlock } from './operations/blockHints';
 import { solveShape } from './operations/shapeHints';
 import type { Ghost, Step, RevealState } from './operations/types';
 
@@ -8,6 +9,7 @@ export type { Ghost, Step, RevealState };
 
 /** Column-by-column worked solution used for hints and Pass (spec §8). */
 export function solve(p: Problem): Step[] {
+  if (p.form) return solveBlock(p);
   if (p.shape) return solveShape(p);
   return OPS[p.op].solve(p);
 }
@@ -15,12 +17,14 @@ export function solve(p: Problem): Step[] {
 /** Merge the first `count` steps into what should currently be on screen. */
 export function revealState(steps: Step[], count: number): RevealState {
   const shown = steps.slice(0, Math.min(count, steps.length));
-  const state: RevealState = { column: null, text: '', scratch: {}, ghosts: {} };
+  const state: RevealState = { column: null, text: '', scratch: {}, ghosts: {}, dimmed: [], solved: false };
   for (const s of shown) {
     state.column = s.column;
     state.text = s.text;
     Object.assign(state.scratch, s.scratch);
     for (const g of s.ghosts) state.ghosts[g.column] = g.digit;
+    if (s.dim !== undefined) state.dimmed.push(s.dim);
+    if (s.solved) state.solved = true;
     if (s.picture) state.picture = s.picture;
   }
   return state;
