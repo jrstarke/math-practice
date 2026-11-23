@@ -16,11 +16,14 @@ function describeGroup(n: number): string {
 const step = (text: string, extra: Partial<Step> = {}): Step =>
   ({ column: null, text, scratch: {}, ghosts: [], ...extra });
 
-/** Hints for a block problem: typed form walks the groups; tap forms dim one wrong choice. */
-export function solveBlock(p: Problem): Step[] {
+/**
+ * Hints for a block problem: typed form walks the groups; tap forms dim one wrong choice, never one in `exclude`
+ * (already tapped wrong). With every wrong choice excluded there is no hint, only the pass-only answer.
+ */
+export function solveBlock(p: Problem, exclude: readonly number[] = []): Step[] {
   if (isTapForm(p.form)) {
     const result = resultOf(p);
-    const wrong = (p.choices ?? []).find(c => c !== result);
+    const wrong = (p.choices ?? []).find(c => c !== result && !exclude.includes(c));
     const steps: Step[] = [];
     if (wrong !== undefined) {
       steps.push(step(`It is not ${wrong}. Look at the blocks again.`, { dim: wrong }));

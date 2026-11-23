@@ -44,7 +44,8 @@ export const BLANK_MIN_BOXES = 2;
 
 /** Maximum length of the answer for this problem. */
 export function maxAnswerLength(p: Problem): number {
-  // A blank shape draws BLANK_MIN_BOXES boxes (more if the answer is longer), and that is all she may type.
-  if (p.shape !== undefined) return Math.max(BLANK_MIN_BOXES, answerColumns(p));
+  // A blank shape (and a typed block problem) draws BLANK_MIN_BOXES boxes (more if the answer is longer), and that is
+  // all she may type.
+  if (p.shape !== undefined || p.form === 'blocks-number') return Math.max(BLANK_MIN_BOXES, answerColumns(p));
   return OPS[p.op].maxAnswerLen(p);
 }

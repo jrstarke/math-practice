@@ -500,7 +500,12 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     robo.calm();
     endGreeting();
     const right = value === answerOf(problem);
-    if (!right) wrongChoices = [...wrongChoices, value];
+    if (!right) {
+      wrongChoices = [...wrongChoices, value];
+      // The hint must not dim a picture she has already ruled out (and with both out there is no hint left).
+      steps = solve(problem, wrongChoices);
+      reveal = revealState(steps, hintsShown);
+    }
     answered(right, () => choicesHost.querySelector<HTMLElement>(`[data-role="choice"][data-value="${value}"]`));
   }
 

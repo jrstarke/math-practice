@@ -7,9 +7,9 @@ import type { Ghost, Step, RevealState } from './operations/types';
 // Re-export for backward compatibility
 export type { Ghost, Step, RevealState };
 
-/** Column-by-column worked solution used for hints and Pass (spec §8). */
-export function solve(p: Problem): Step[] {
-  if (p.form) return solveBlock(p);
+/** Column-by-column worked solution used for hints and Pass (spec §8). `exclude`: a block tap form's choices already tapped wrong. */
+export function solve(p: Problem, exclude: readonly number[] = []): Step[] {
+  if (p.form) return solveBlock(p, exclude);
   if (p.shape) return solveShape(p);
   return OPS[p.op].solve(p);
 }

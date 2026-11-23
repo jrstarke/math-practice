@@ -70,3 +70,9 @@ test('matchesLevel on block forms', () => {
   expect(matchesLevel({ ...tap, choices: [27, 72, 100] })).toBe(false);
   expect(matchesLevel({ ...typed, choices: [27, 72, 37] })).toBe(false);
 });
+
+test('maxAnswerLength: a typed block problem has blank-shape boxes (at least BLANK_MIN_BOXES)', () => {
+  expect(maxAnswerLength({ op: '+', a: 6, b: 3, level: 1, form: 'blocks-number', stage: 1 })).toBe(2);
+  expect(maxAnswerLength({ op: '+', a: 23, b: 15, level: 3, form: 'blocks-number', stage: 2 })).toBe(2);
+  expect(maxAnswerLength({ op: '+', a: 7, b: 3, level: 2, form: 'blocks-number', stage: 1 })).toBe(2);
+});

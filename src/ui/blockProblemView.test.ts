@@ -88,3 +88,15 @@ test('renderBlocks: 0 is empty but valid, 99 has 9 rods and 9 squares', () => {
   const n = renderBlocks(99);
   expect([count(n, '.rod'), count(n, '.square')]).toEqual([9, 9]);
 });
+
+test('blocks-number: at least two boxes, more for a longer answer', () => {
+  expect(count(q(vm(prob('blocks-number'))), '[data-role="answer"] .cell')).toBe(2);
+  expect(count(q(vm(prob('blocks-number', { a: 3, b: 4 }))), '[data-role="answer"] .cell')).toBe(2);
+});
+
+test('blocks-number: ghost digits show in a ghost row over the boxes', () => {
+  const c = q(vm(prob('blocks-number'), { ghosts: { 0: 8, 1: 3 } }));
+  const ghosts = [...c.querySelectorAll<HTMLElement>('[data-role="ghosts"] [data-ghost]')];
+  expect(ghosts.map(g => [g.dataset.ghost, g.textContent])).toEqual([['1', '3'], ['0', '8']]);
+  expect(count(c, '[data-role="ghosts"] .cell')).toBe(2);
+});

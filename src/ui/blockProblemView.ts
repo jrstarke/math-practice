@@ -9,11 +9,12 @@ const describe = (n: number) => `${words(Math.floor(n / 10), 'ten')} and ${words
 
 /**
  * Draw a block problem's question (not its tap choices; see renderChoices). blocks-* forms show the two operands as
- * dashed block groups with the sign between; blocks-number ends `= [boxes]` using the same `.cell` answer row the other
- * views use (so typing and the ghost overlay work unchanged); number-blocks is just `a op b = ?`.
+ * dashed block groups with the sign between; blocks-number ends `= [boxes]` using the same `.cell` answer row and ghost
+ * row the blank shapes use (at least BLANK_MIN_BOXES boxes, so typing and Pass's ghost digits work unchanged);
+ * number-blocks is just `a op b = ?`.
  */
 export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel): void {
-  const { problem: p, entry, phase } = vm;
+  const { problem: p, entry, ghosts, phase } = vm;
   const form = p.form ?? 'blocks-number';
   const sign = p.op === '-' ? '−' : '+';
   const op = () => el('span', { class: 'op', 'data-role': 'op' }, sign);
@@ -32,10 +33,14 @@ export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel)
       if (entry.focus.kind === 'answer' && phase === 'answering') answerClasses.push('focused');
       const typed = entry.answer;
       const row = el('div', { 'data-role': 'answer', class: answerClasses.join(' '), style: `--cols: ${cols}` });
+      const ghostRow = el('div', { 'data-role': 'ghosts', class: 'blank-boxes ghost-row', style: `--cols: ${cols}` });
       for (let c = cols - 1; c >= 0; c--) {
         row.append(el('span', { class: 'cell', 'data-col': c }, c < typed.length ? typed[typed.length - 1 - c] : ''));
+        ghostRow.append(c in ghosts
+          ? el('span', { class: 'cell ghost', 'data-col': c, 'data-ghost': c }, String(ghosts[c]))
+          : el('span', { class: 'cell', 'data-col': c }));
       }
-      children.push(el('span', { class: 'eq' }, '='), el('div', { class: 'answer-wrap blank-wrap' }, row));
+      children.push(el('span', { class: 'eq' }, '='), el('div', { class: 'answer-wrap blank-wrap' }, ghostRow, row));
     } else {
       children.push(el('span', { class: 'eq' }, '='), el('span', { class: 'eq' }, '?'));
     }

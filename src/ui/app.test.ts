@@ -1479,6 +1479,47 @@ describe('block problems', () => {
     expect(s.q('[data-action="next"]')).toBeNull();
   });
 
+  test('Pass on a typed block problem shows the answer as ghost digits in max(2, digits) boxes', () => {
+    const s = typed();
+    const answer = String(s.correctAnswer());
+    expect(s.root.querySelectorAll('[data-role="answer"] .cell')).toHaveLength(Math.max(2, answer.length));
+    s.tap('[data-action="pass"]');
+    s.advance(10000);
+    const digits = [...s.root.querySelectorAll('[data-ghost]')]
+      .sort((x, y) => Number(y.getAttribute('data-ghost')) - Number(x.getAttribute('data-ghost')))
+      .map(e => e.textContent).join('');
+    expect(digits).toBe(answer);
+  });
+
+  test('a typed block problem takes no more digits than it has boxes', () => {
+    const s = typed();
+    const boxes = s.root.querySelectorAll('[data-role="answer"] .cell').length;
+    s.typeAnswer(12345);
+    expect(s.answerText()).toBe('12345'.slice(0, boxes));
+  });
+
+  test('after a wrong tap, Hint dims the other wrong choice, never the right one', () => {
+    const s = tapped();
+    const [w1, w2] = wrongValues(s);
+    tapChoice(s, w1);
+    s.tap('[data-action="hint"]');
+    const dim = choices(s).filter(c => c.classList.contains('dim')).map(c => Number(c.dataset.value));
+    expect(dim).toEqual([w2]);
+    expect(choiceOf(s, s.correctAnswer()).classList.contains('dim')).toBe(false);
+  });
+
+  test('with both wrong choices tapped, Hint is disabled and dims nothing', () => {
+    const s = tapped();
+    for (const w of wrongValues(s)) tapChoice(s, w);
+    const hintBtn = s.q('[data-action="hint"]') as HTMLButtonElement;
+    expect(hintBtn.disabled).toBe(true);
+    s.tap('[data-action="hint"]');
+    expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(0);
+    expect((choiceOf(s, s.correctAnswer()) as HTMLButtonElement).disabled).toBe(false);
+    tapChoice(s, s.correctAnswer());
+    expect(s.saved).toHaveLength(1);
+  });
+
   test('a tap form shows three choices and hides the pad', () => {
     const s = tapped();
     expect(choices(s)).toHaveLength(3);
