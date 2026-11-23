@@ -9,7 +9,7 @@ export type OpKey = 'addition' | 'subtraction' | 'multiplication' | 'division';
 export type ShapeKey = 'addition' | 'subtraction';
 
 export interface Progress {
-  version: 10;
+  version: 11;
   unlocked: OpKey[]; // operations in the mix; once unlocked, always unlocked
   addition: OpState;
   subtraction: OpState;
@@ -30,11 +30,13 @@ export interface Progress {
   world: WorldState;
   /** The blank-shape ladder per operation (three stages). */
   shapes: Record<ShapeKey, OpState>;
+  /** The block-problem ladder per operation (three stages). */
+  blocks: Record<ShapeKey, OpState>;
 }
 
 export function defaultProgress(): Progress {
   return {
-    version: 10,
+    version: 11,
     unlocked: ['addition'],
     addition: initialOpState(),
     subtraction: initialOpState(),
@@ -50,6 +52,7 @@ export function defaultProgress(): Progress {
     hiddenAt: null,
     world: initialWorld(),
     shapes: { addition: initialOpState(), subtraction: initialOpState() },
+    blocks: { addition: initialOpState(), subtraction: initialOpState() },
   };
 }
 
