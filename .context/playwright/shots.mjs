@@ -747,10 +747,22 @@ for (const [name, w, h] of SHAPES_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.
 // inside it, a box and a digit big enough, the shape belongs to the stage). SHAPE_SEEDS=n sets the seeds per stage (default 24: stage 2 has three shapes, 8 seeds never drew flipped).
 // Screenshots: OUT/shapes-<view>-s<stage>-<state>.png (first seed only).
 const SHAPE_SEEDS = +(process.env.SHAPE_SEEDS ?? 24);
-const shapeFixture = stage => ({ ...progressFor(1), unlocked: ['addition'], welcome: null, total: 41,
-  addition: { level: 4, window: [], calibrationLeft: 0 },
-  shapes: { addition: { level: stage, window: [], calibrationLeft: 10 }, subtraction: { level: 1, window: [], calibrationLeft: 10 } } });
-const blankCheck = ([stage]) => {
+// 2026-11-23: subtraction too. SHAPES_OP=+ | - | both (default both) picks the operation(s); each op has its own fixture (only that op
+// unlocked at arithmetic level 4, shapes.<op>.level = stage), so only that op's problems appear. Shape tables mirror src/core/shapeTables.ts.
+const SHAPES_OP = process.env.SHAPES_OP ?? 'both';
+const SHAPE_OPS = SHAPES_OP === 'both' ? ['+', '-'] : [SHAPES_OP];
+const OP_NAME = { '+': 'addition', '-': 'subtraction' };
+const STAGE_SHAPES = {
+  '+': { 1: ['missing-b'], 2: ['missing-a', 'flipped', 'balance'], 3: ['missing-b', 'missing-a'] },
+  '-': { 1: ['missing-b'], 2: ['missing-a', 'flipped'], 3: ['missing-b', 'missing-a'] },
+};
+const shapeFixture = (op, stage) => ({ ...progressFor(1), unlocked: op === '+' ? ['addition'] : ['addition', 'subtraction'], welcome: null, total: 41,
+  // Loading insists addition is unlocked, and a running welcome would switch blanks off, so for subtraction addition stays in the mix at
+  // level 9 (review share only) and the seed loop below skips any seed whose first problem isn't subtraction.
+  addition: { level: op === '+' ? 4 : 9, window: [], calibrationLeft: 0 }, subtraction: { level: 4, window: [], calibrationLeft: 0 },
+  shapes: { addition: { level: 1, window: [], calibrationLeft: 10 }, subtraction: { level: 1, window: [], calibrationLeft: 10 },
+    [OP_NAME[op]]: { level: stage, window: [], calibrationLeft: 10 } } });
+const blankCheck = ([stage, op, tables]) => {
   const out = [];
   const prob = document.querySelector('.problem'), line = document.querySelector('.blank-line');
   if (!prob?.classList.contains('blank-problem') || !line) return ['not a blank problem'];
@@ -770,27 +782,37 @@ const blankCheck = ([stage]) => {
   if (cells.some(c => c.height < 38 || c.width < 20)) out.push(`a box is ${Math.round(Math.min(...cells.map(c => c.width)))}x${Math.round(Math.min(...cells.map(c => c.height)))}`);
   const term = line.querySelector('.term');
   if (term && parseFloat(getComputedStyle(term).fontSize) < 20) out.push(`digits are ${getComputedStyle(term).fontSize}`);
-  const stageShapes = { 1: ['missing-b'], 2: ['missing-a', 'flipped', 'balance'], 3: ['missing-b', 'missing-a'] }[stage];
-  if (!stageShapes.includes(shape)) out.push(`shape ${shape} is not a stage ${stage} shape`);
+  // The op as the view draws it (the minus sign is U+2212), not as the fixture asked for it.
+  const sign = document.querySelector('[data-role="op"]')?.textContent.trim();
+  const domOp = sign === '\u2212' ? '-' : sign === '+' ? '+' : sign;
+  if (domOp !== op) out.push(`problem op "${sign}" is not "${op === '-' ? '\u2212' : op}"`);
+  const stageShapes = tables[domOp]?.[stage] ?? [];
+  if (!stageShapes.includes(shape)) out.push(`shape ${shape} is not a stage ${stage} shape for ${domOp}`);
   if (stage === 3 && !(+prob.dataset.a >= 10 || +prob.dataset.b >= 10)) out.push('stage 3 has no two-digit number');
   return out;
 };
 const shapesSeen = {};
-for (const [name, w, h] of WORLD_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+  const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   for (const stage of [1, 2, 3]) {
     for (let seed = 1; seed <= SHAPE_SEEDS; seed++) {
-      const { ctx, page, errors } = await open(name, w, h, shapeFixture(stage), '?shapeShare=1', seed * 7919);
+      let { ctx, page, errors } = await open(name, w, h, shapeFixture(op, stage), '?shapeShare=1', seed * 7919);
+      // Subtraction: addition is still in the mix (rarely); a different first Date.now gives another first problem.
+      for (let k = 1; op === '-' && k < 40 && (await page.$eval('[data-role="op"]', e => e.textContent.trim()).catch(() => '')) !== '\u2212'; k++) {
+        await ctx.close();
+        ({ ctx, page, errors } = await open(name, w, h, shapeFixture(op, stage), '?shapeShare=1', seed * 7919 + k * 104729));
+      }
       const tagOf = s => `s${stage} seed ${seed} ${s}`;
-      const shot = state => seed === 1 ? page.screenshot({ path: `${OUT}/shapes-${name}-s${stage}-${state.replace(/ /g, '-')}.png` }) : null;
+      const shot = state => seed === 1 ? page.screenshot({ path: `${OUT}/shapes-${tag0}${name}-s${stage}-${state.replace(/ /g, '-')}.png` }) : null;
       const snap = async (state, expect = expectFor(name)) => {
         add(tagOf(state), (await page.evaluate(measure, [undefined, expect])).issues);
-        add(tagOf(state), await page.evaluate(blankCheck, [stage]));
+        add(tagOf(state), await page.evaluate(blankCheck, [stage, op, STAGE_SHAPES]));
         await shot(state);
       };
       const shape = await page.$eval('.problem', e => e.dataset.shape ?? 'none');
-      (shapesSeen[`${name} s${stage}`] ??= new Set()).add(shape);
+      (shapesSeen[`${op} ${name} s${stage}`] ??= new Set()).add(shape);
       await snap('fresh');
       let hints = 0;
       for (; hints < 6; hints++) {
@@ -822,13 +844,12 @@ for (const [name, w, h] of WORLD_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.i
     }
   }
   // Every shape of every stage must have been played (a seed count too low to draw them all fails, instead of passing quietly).
-  const STAGE_SHAPES = { 1: ['missing-b'], 2: ['missing-a', 'flipped', 'balance'], 3: ['missing-b', 'missing-a'] };
-  for (const st of [1, 2, 3]) for (const sh of STAGE_SHAPES[st]) if (!shapesSeen[`${name} s${st}`].has(sh)) issues.add(`shape ${sh} never drawn in stage ${st}; raise SHAPE_SEEDS [coverage]`);
+  for (const st of [1, 2, 3]) for (const sh of STAGE_SHAPES[op][st]) if (!shapesSeen[`${op} ${name} s${st}`].has(sh)) issues.add(`shape ${sh} never drawn in ${op} stage ${st}; raise SHAPE_SEEDS [coverage]`);
   const ok = issues.size === 0;
   if (!ok) failures++;
   const list = [...issues];
-  const seen = [1, 2, 3].map(s => `s${s}:${[...shapesSeen[`${name} s${s}`]].join('/')}`).join(' ');
-  console.log(`shapes-${name}`.padEnd(22), ok ? 'ok' : 'FAIL', seen, ok ? '' : '\n    ' + list.slice(0, 12).join('\n    ') + (list.length > 12 ? `\n    …+${list.length - 12}` : ''));
+  const seen = [1, 2, 3].map(s => `s${s}:${[...shapesSeen[`${op} ${name} s${s}`]].join('/')}`).join(' ');
+  console.log(`shapes-${tag0}${name}`.padEnd(22), ok ? 'ok' : 'FAIL', seen, ok ? '' : '\n    ' + list.slice(0, 12).join('\n    ') + (list.length > 12 ? `\n    …+${list.length - 12}` : ''));
 }
 
 await browser.close();

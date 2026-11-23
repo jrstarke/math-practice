@@ -61,7 +61,13 @@
      answer, bubble, picture, controls, Robo don't overlap or leave the screen) plus blankCheck (sum on one line inside its box, parts
      not overlapping, boxes inside the sum and >= 38px, digits >= 20px, the shape belongs to the stage, stage 3 has a two-digit number).
      Also asserts hints never fill the boxes and a hint exists. Screenshots out/shapes-<view>-s<stage>-<state>.png (first seed). The
-     line prints which shapes were seen per stage, and the flow FAILs if any shape of any stage was never drawn (raise SHAPE_SEEDS). Addition only (subtraction blanks are not in the flow).
+     line prints which shapes were seen per stage, and the flow FAILs if any shape of any stage was never drawn (raise SHAPE_SEEDS).
+     Subtraction (2026-11-23): the same flow runs per op, `SHAPES_OP=+|-|both` (default both; `SHAPES_ONLY=1` still works). The subtraction fixture has addition and
+     subtraction unlocked (loading requires addition), subtraction level 4 (stage 3 needs >= 3), addition at level 9 (review share only), shapes.subtraction.level =
+     stage; a seed whose first problem is still addition is re-opened with another Date.now. blankCheck reads the op from the sign in the DOM (U+2212) and
+     checks the shape against the op's table (mirrors src/core/shapeTables.ts: `-` s1 missing-b, s2 missing-a/flipped, s3 missing-b/missing-a); coverage is per op.
+     Screenshots for subtraction: out/shapes-sub-<view>-s<stage>-<state>.png. Runtime: ~15 min per op at the default 24 seeds (measured: 28 min for both ops, 4 views; use a 40+ min timeout
+     or run in the background); `SHAPES_ONLY=1 SHAPES_OP=-` alone is ~14 min.
   - Robo poses/moments preview (dev only, not built): /robo-preview.html and /robo-preview.html?moment=walk|walk-friend|<level-up style>|stars-<20-star style>|conga-2|conga-5|conga-10|kick|day-1|day-3|day-7|day-12|welcome|peek|surprise|wrong|right|up (&size=68 for a short lane)
   - Gotchas: $PUBLISH_PORT may already be taken by another process — then Vite picks the next port (check dev.log) and the
     URL must match. Vite's file watcher can miss edits on the /workspace mount: if a run looks like old code,
