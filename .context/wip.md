@@ -8,6 +8,7 @@
   - Research: docs/research/2026-11-19-bc-curriculum-gaps.md and 2026-11-20-bc-curriculum-recommendation.md (shapes = item 1; later items: skip-counting, place value, mental-strategy hints, coins, even/odd).
   - The user confirmed all my calls (1/3 share, 70/20/10, hints, no shape in the welcome).
 
+- **2026-11-23 (later): IN PROGRESS: adding subtraction to the shapes Playwright flow (shots.mjs; an op-specific stage table in blankCheck, unlock subtraction, set shapes.subtraction.level), by a subagent. In parallel: choosing the next work (release 3 the world grows, or a curriculum item: skip-counting, place value, mental-strategy hints, coins, even/odd; see docs/research/2026-11-20-bc-curriculum-recommendation.md). Local main is 1-2 docs commits ahead of prod/main and dev/main (not pushed).**
 - **2026-11-23: blank shapes is LIVE on dev and prod (main = bbf8c1a on both; merged and pushed at the user's word). Blank is at least 2 boxes wide (closed the typed-sum edge). Subtraction blanks: the user tried them on 2026-11-23 and said they looked good (the Playwright flow still covers addition only). Next: her iPad check (wip notes above), then release 3 (the world grows) or the next curriculum item (skip-counting, place value, mental-strategy hints).**
 
 ## (earlier) release 3 resume notes, 2026-11-15 night
