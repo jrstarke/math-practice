@@ -431,3 +431,5 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .choice.wrong, .choice.dim { color: var(--bad); opacity: 0.5; }
 .choice.correct { border-color: var(--good); animation: bounce 0.5s ease; }
 @media (prefers-reduced-motion: reduce) { .choice.correct { animation: none; } }
+/* A tap form answers with the choices row; the pad stays in the controls but hidden (.pad's display would beat [hidden]). */
+.pad[hidden], .choices[hidden] { display: none; }

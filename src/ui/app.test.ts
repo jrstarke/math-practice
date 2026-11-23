@@ -2,7 +2,7 @@
 import { defaultProgress, type OpKey, type Progress } from '../core/progress';
 import { hintLimit, solve } from '../core/solver';
 import { localDate } from '../core/days';
-import { ACTION_GUARD_MS, SLIDE_MS, SLIDE_SETTLE_MS, WORLD_DELAY_MS } from './app';
+import { ACTION_GUARD_MS, ADVANCE_MS, SLIDE_MS, SLIDE_SETTLE_MS, WORLD_DELAY_MS } from './app';
 import css from './world/world.css?raw';
 import { setup, START } from './testUtil';
 
@@ -1432,3 +1432,196 @@ describe('blank shapes', () => {
     expect(shapes).toBeGreaterThan(0);
   });
 });
+
+describe('block problems', () => {
+  const tapForm = (f?: string) => f === 'blocks-blocks' || f === 'number-blocks';
+  /** The first seed (from 1) whose first problem is a block problem matching `want`. */
+  function blocks(want: (form: string) => boolean, initial?: Progress) {
+    for (let seed = 1; seed < 400; seed++) {
+      const s = setup(seed, { blockShare: 1 }, initial);
+      const form = s.q('.block-problem')?.dataset.form;
+      if (form && want(form)) return s;
+      s.app.destroy();
+    }
+    throw new Error('no seed gave that block form');
+  }
+  const typed = () => blocks(f => f === 'blocks-number');
+  const tapped = () => blocks(tapForm);
+  const choices = (s: ReturnType<typeof setup>) => [...s.root.querySelectorAll<HTMLButtonElement>('[data-role="choice"]')];
+  const choiceOf = (s: ReturnType<typeof setup>, v: number) => s.q(`[data-role="choice"][data-value="${v}"]`)!;
+  const wrongValues = (s: ReturnType<typeof setup>) => choices(s).map(c => Number(c.dataset.value)).filter(v => v !== s.correctAnswer());
+  const tapChoice = (s: ReturnType<typeof setup>, v: number) => choiceOf(s, v).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  const pad = (s: ReturnType<typeof setup>) => s.q('.pad')!;
+
+  test('a typed blocks-number problem draws block groups and the pad, and the typed number advances', () => {
+    const s = typed();
+    expect(s.root.querySelectorAll('.block-group')).toHaveLength(2);
+    expect(pad(s).hidden).toBe(false);
+    expect(choices(s)).toHaveLength(0);
+    const first = s.current();
+    s.typeAnswer(s.correctAnswer());
+    s.tap('[data-key="submit"]');
+    expect(s.saved).toHaveLength(1);
+    expect(s.q('[data-role="answer"]')!.classList.contains('correct')).toBe(true);
+    expect(s.saved[0].blocks.addition).not.toEqual(defaultProgress().blocks.addition);
+    s.advance(ADVANCE_MS);
+    expect(s.current()).not.toEqual(first);
+  });
+
+  test('Pass on a typed block problem says the answer in the bubble, then Next works', () => {
+    const s = typed();
+    const answer = s.correctAnswer();
+    s.tap('[data-action="pass"]');
+    s.advance(10000);
+    expect(s.q('[data-role="bubble"]')!.textContent).toContain(`The answer is ${answer}`);
+    expect(s.saved).toHaveLength(1);
+    s.tap('[data-action="next"]');
+    expect(s.q('[data-action="next"]')).toBeNull();
+  });
+
+  test('a tap form shows three choices and hides the pad', () => {
+    const s = tapped();
+    expect(choices(s)).toHaveLength(3);
+    expect(choices(s).map(c => Number(c.dataset.value))).toContain(s.correctAnswer());
+    expect(pad(s).hidden).toBe(true);
+    expect(pad(s).isConnected).toBe(true);
+  });
+
+  test('tapping the right choice is a right answer at once: total +1, the block ladder moves, next after ADVANCE_MS', () => {
+    const s = tapped();
+    const first = s.current();
+    tapChoice(s, s.correctAnswer());
+    expect(s.saved).toHaveLength(1);
+    expect(s.saved[0].total).toBe(1);
+    expect(s.saved[0].blocks.addition).not.toEqual(defaultProgress().blocks.addition);
+    expect(s.sound.correct.mock.calls.length + s.sound.levelUp.mock.calls.length).toBe(1);
+    expect(choiceOf(s, s.correctAnswer()).classList.contains('correct')).toBe(true);
+    s.advance(ADVANCE_MS - 1);
+    expect(s.current()).toEqual(first);
+    s.advance(1);
+    expect(s.current()).not.toEqual(first);
+  });
+
+  test('a wrong choice is marked wrong and disabled, says try again, ignores a second tap, then the right one counts (not clean)', () => {
+    const s = tapped();
+    const answer = s.correctAnswer();
+    const [wrong] = wrongValues(s);
+    tapChoice(s, wrong);
+    expect(s.saved).toHaveLength(0);
+    expect(s.sound.wrong).toHaveBeenCalledOnce();
+    const w = choiceOf(s, wrong) as HTMLButtonElement;
+    expect(w.classList.contains('wrong')).toBe(true);
+    expect(w.disabled).toBe(true);
+    expect(s.q('[data-role="message"]')!.textContent).toBe('Not quite — try again');
+    tapChoice(s, wrong);
+    expect(s.sound.wrong).toHaveBeenCalledOnce();
+    expect(s.saved).toHaveLength(0);
+    tapChoice(s, answer);
+    expect(s.saved).toHaveLength(1);
+    expect(s.saved[0].total).toBe(0);
+    expect(s.saved[0].streak).toBe(0);
+  });
+
+  test('Hint dims exactly one wrong choice, never the right one, then reads "That\'s every hint!"; a dimmed choice does nothing', () => {
+    const s = tapped();
+    s.tap('[data-action="hint"]');
+    const dimmed = choices(s).filter(c => c.classList.contains('dim'));
+    expect(dimmed).toHaveLength(1);
+    expect(Number(dimmed[0].dataset.value)).not.toBe(s.correctAnswer());
+    expect(dimmed[0].disabled).toBe(true);
+    const hintBtn = s.q('[data-action="hint"]') as HTMLButtonElement;
+    expect(hintBtn.disabled).toBe(true);
+    expect(hintBtn.textContent).toContain("That's every hint!");
+    tapChoice(s, Number(dimmed[0].dataset.value));
+    expect(s.sound.wrong).not.toHaveBeenCalled();
+    expect(s.saved).toHaveLength(0);
+  });
+
+  test('Pass shows the right choice correct, scores once as passed, and shows Next', () => {
+    const s = tapped();
+    s.tap('[data-action="pass"]');
+    s.advance(10000);
+    expect(choiceOf(s, s.correctAnswer()).classList.contains('correct')).toBe(true);
+    expect(s.saved).toHaveLength(1);
+    expect(s.saved[0].total).toBe(0);
+    expect(s.q('[data-action="next"]')!.textContent).toBe('Next →');
+  });
+
+  test('digit keys and Enter do nothing on a tap form', () => {
+    const s = tapped();
+    for (const d of String(s.correctAnswer())) {
+      s.tap(`[data-key="${d}"]`);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: d }));
+    }
+    s.tap('[data-key="submit"]');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(s.saved).toHaveLength(0);
+    expect(s.sound.wrong).not.toHaveBeenCalled();
+    expect(s.q('[data-role="message"]')!.textContent).toBe('');
+  });
+
+  test('a tap on a choice does nothing on a typed form', () => {
+    const s = typed();
+    const fake = document.createElement('button');
+    fake.dataset.role = 'choice';
+    fake.dataset.value = String(s.correctAnswer());
+    s.q('.controls')!.append(fake);
+    fake.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(s.saved).toHaveLength(0);
+    expect(s.sound.wrong).not.toHaveBeenCalled();
+  });
+
+  test('choices are ignored once the problem is correct', () => {
+    const s = tapped();
+    tapChoice(s, s.correctAnswer());
+    for (const v of wrongValues(s)) tapChoice(s, v);
+    tapChoice(s, s.correctAnswer());
+    expect(s.saved).toHaveLength(1);
+    expect(s.sound.wrong).not.toHaveBeenCalled();
+  });
+
+  test('choices are ignored while passing and once passed', () => {
+    const s = tapped();
+    s.tap('[data-action="pass"]');
+    tapChoice(s, s.correctAnswer());
+    for (const v of wrongValues(s)) tapChoice(s, v);
+    expect(s.saved).toHaveLength(1);
+    s.advance(10000);
+    expect(s.q('[data-action="next"]')).not.toBeNull();
+    tapChoice(s, s.correctAnswer());
+    for (const v of wrongValues(s)) tapChoice(s, v);
+    expect(s.saved).toHaveLength(1);
+    expect(s.sound.wrong).not.toHaveBeenCalled();
+    expect(s.sound.correct).not.toHaveBeenCalled();
+  });
+
+  test('the next problem starts with no wrong choices', () => {
+    for (let seed = 1; seed < 400; seed++) {
+      const s = setup(seed, { blockShare: 1 });
+      if (!tapForm(s.q('.block-problem')?.dataset.form)) { s.app.destroy(); continue; }
+      tapChoice(s, wrongValues(s)[0]);
+      tapChoice(s, s.correctAnswer());
+      s.advance(ADVANCE_MS);
+      if (!tapForm(s.q('.block-problem')?.dataset.form)) { s.app.destroy(); continue; }
+      expect(s.root.querySelectorAll('.choice.wrong')).toHaveLength(0);
+      expect(choices(s).every(c => !c.disabled)).toBe(true);
+      return;
+    }
+    throw new Error('no seed gave two tap forms in a row');
+  });
+
+  test('without the dep, the default share still serves block problems too', () => {
+    const s = setup(1, { blockShare: undefined });
+    let plain = 0, block = 0;
+    for (let i = 0; i < 40; i++) {
+      if (s.q('.block-problem')) block++; else plain++;
+      s.tap('[data-action="pass"]');
+      s.advance(10000);
+      s.tap('[data-action="next"]');
+      s.advance(ACTION_GUARD_MS + 1);
+    }
+    expect(plain).toBeGreaterThan(0);
+    expect(block).toBeGreaterThan(0);
+  });
+});
+
