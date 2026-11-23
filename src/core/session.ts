@@ -6,6 +6,7 @@ import { applyUnlocks, pickOp } from './path';
 import { opKey, type OpKey, type Progress, type ShapeKey } from './progress';
 import type { Rng } from './rng';
 import { score } from './scoring';
+import { blockStageCap, BLOCK_SHARE, makeBlockProblem } from './blocks';
 import { makeShapeProblem, SHAPE_SHARE, stageCap } from './shapes';
 import type { Op, Problem } from './types';
 
@@ -19,10 +20,10 @@ export interface AttemptInput {
   firstSubmitMs: number;
 }
 
-const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c;
+const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form;
 
 /** Pick an unlocked operation and a level, and generate a problem not seen in `recent`. */
-export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE): Problem {
+export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE, blockShare: number = BLOCK_SHARE): Problem {
   const op: Op = pickOp(p, rng);
   const key = opKey(op);
   const welcoming = p.welcome !== null && p.welcome.op === key && p.welcome.left > 0;
@@ -33,6 +34,16 @@ export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare
     let problem = makeShapeProblem(op, stage, p[sk].level, rng);
     for (let i = 1; i < MAX_TRIES && recent.some(r => same(r, problem)); i++) {
       problem = makeShapeProblem(op, stage, p[sk].level, rng);
+    }
+    return problem;
+  }
+  if ((op === '+' || op === '-') && blockShare > 0 && !welcoming && rng() < blockShare) {
+    const sk = key as ShapeKey;
+    const cap = blockStageCap(p, sk);
+    const stage = Math.min(pickLevel(p.blocks[sk], rng, cap), cap);
+    let problem = makeBlockProblem(op, stage, p[sk].level, rng);
+    for (let i = 1; i < MAX_TRIES && recent.some(r => same(r, problem)); i++) {
+      problem = makeBlockProblem(op, stage, p[sk].level, rng);
     }
     return problem;
   }
@@ -61,6 +72,13 @@ export function recordResult(p: Progress, problem: Problem, a: AttemptInput, tod
     if (problem.stage !== p.shapes[sk].level) return { progress, levelChange: 0, unlocked: [], dayDone };
     const { state } = update(p.shapes[sk], score({ ...a, targetMs: targetMs(problem) }), stageCap(p, sk));
     progress.shapes = { ...p.shapes, [sk]: state };
+    return { progress, levelChange: 0, unlocked: [], dayDone };
+  }
+  if (problem.form) {
+    const sk = key as ShapeKey;
+    if (problem.stage !== p.blocks[sk].level) return { progress, levelChange: 0, unlocked: [], dayDone };
+    const { state } = update(p.blocks[sk], score({ ...a, targetMs: targetMs(problem) }), blockStageCap(p, sk));
+    progress.blocks = { ...p.blocks, [sk]: state };
     return { progress, levelChange: 0, unlocked: [], dayDone };
   }
   if (problem.level !== p[key].level) return { progress, levelChange: 0, unlocked: [], dayDone };

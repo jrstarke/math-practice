@@ -2,6 +2,7 @@ import { generate } from './generator';
 import { matchesLevel } from './levels';
 import { pickLevel } from './adaptive';
 import { pickOp } from './path';
+import { blockStageCap } from './blocks';
 import { defaultProgress, opKey, type OpKey, type Progress } from './progress';
 import { mulberry32 } from './rng';
 import { nextProblem, recordResult, RECENT_LIMIT } from './session';
@@ -27,7 +28,7 @@ test('nextProblem avoids the last 10 problems', () => {
   };
   for (let i = 0; i < 200; i++) {
     const n = nextProblem(p, recent, rng);
-    expect(recent.some(r => r.op === n.op && r.a === n.a && r.b === n.b && r.shape === n.shape && r.c === n.c)).toBe(false);
+    expect(recent.some(r => r.op === n.op && r.a === n.a && r.b === n.b && r.shape === n.shape && r.c === n.c && r.form === n.form)).toBe(false);
     recent.push(n);
     if (recent.length > RECENT_LIMIT) recent.shift();
   }
@@ -210,7 +211,7 @@ test('share 0 never gives a shape and leaves the rng sequence as before', () => 
   const a = mulberry32(9), b = mulberry32(9);
   const p = at4();
   for (let i = 0; i < 50; i++) {
-    const n = nextProblem(p, [], a, 0);
+    const n = nextProblem(p, [], a, 0, 0);
     expect(n.shape).toBeUndefined();
     const op = pickOp(p, b);
     expect(n).toEqual(generate(op, pickLevel(p[opKey(op)], b), b));
@@ -283,4 +284,81 @@ test('an identical shape problem in recent is held back by the repeat check at s
   }
   expect(repeats).toBeGreaterThan(0);
 });
-const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c;
+const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form;
+
+// ---- Block problems (Task 3) ----
+const atBlocks = (add: number, bl = 1): Progress => ({ ...atLevels(add), blocks: { addition: calibrating(bl), subtraction: calibrating(bl) } });
+
+test('block share 1 gives form problems within the block cap; x/div and welcome stay ordinary', () => {
+  const rng = mulberry32(21);
+  const p = atBlocks(6, 3);
+  for (let i = 0; i < 100; i++) {
+    const n = nextProblem(p, [], rng, 0, 1);
+    expect(n.form).toBeDefined();
+    expect(n.stage!).toBeLessThanOrEqual(blockStageCap(p, opKey(n.op) as 'addition' | 'subtraction'));
+  }
+  const mul = { ...withDivision(5, 3), blocks: p.blocks };
+  for (let i = 0; i < 200; i++) {
+    const n = nextProblem(mul, [], rng, 0, 1);
+    if (n.op === '×' || n.op === '÷') expect(n.form).toBeUndefined();
+  }
+  const w = { ...atBlocks(4), welcome: { op: 'subtraction' as OpKey, left: 3 } };
+  for (let i = 0; i < 100; i++) {
+    const n = nextProblem(w, [], rng, 0, 1);
+    if (n.op === '-') expect(n.form).toBeUndefined();
+  }
+});
+
+test('block share 0 leaves output and rng consumption as before', () => {
+  const a = mulberry32(31), b = mulberry32(31);
+  const p = at4();
+  for (let i = 0; i < 50; i++) {
+    const n = nextProblem(p, [], a, 0, 0);
+    const op = pickOp(p, b);
+    expect(n).toEqual(generate(op, pickLevel(p[opKey(op)], b), b));
+  }
+});
+
+test('the shape draw wins over the block draw', () => {
+  const rng = mulberry32(41);
+  for (let i = 0; i < 50; i++) {
+    const n = nextProblem(atBlocks(5), [], rng, 1, 1);
+    expect(n.shape).toBeDefined();
+    expect(n.form).toBeUndefined();
+  }
+});
+
+test('default shares at addition level 5 split about 1/3 shape, 1/6 block, 1/2 ordinary', () => {
+  const rng = mulberry32(51);
+  const p = { ...defaultProgress(), addition: settled(5) };
+  let shape = 0, block = 0, plain = 0;
+  const N = 6000;
+  for (let i = 0; i < N; i++) {
+    const n = nextProblem(p, [], rng);
+    if (n.shape) shape++; else if (n.form) block++; else plain++;
+  }
+  expect(Math.abs(shape / N - 1 / 3)).toBeLessThan(0.03);
+  expect(Math.abs(block / N - 1 / 6)).toBeLessThan(0.03);
+  expect(Math.abs(plain / N - 1 / 2)).toBeLessThan(0.03);
+});
+
+test('block answers adapt only the block ladder', () => {
+  const start = atBlocks(4);
+  const prob: Problem = { op: '+', a: 6, b: 4, level: 1, stage: 1, form: 'blocks-blocks' };
+  const r = record(start, prob, clean);
+  expect(r.progress.blocks.addition.window.length).toBe(1);
+  expect(r.progress.addition).toEqual(start.addition);
+  expect(r.progress.shapes).toEqual(start.shapes);
+  expect(r.levelChange).toBe(0);
+  expect(r.unlocked).toEqual([]);
+  const miss = record(start, prob, { ...clean, passed: true });
+  expect(miss.progress.addition).toEqual(start.addition);
+  expect(miss.progress.blocks.addition.level).toBe(1);
+  const other = record(start, { ...prob, stage: 2 }, clean);
+  expect(other.progress.blocks).toEqual(start.blocks);
+  expect(other.progress.total).toBe(start.total + 1);
+});
+
+test('the same a and b in two forms are different problems', () => {
+  expect(same({ op: '+', a: 6, b: 4, level: 1, form: 'blocks-blocks' }, { op: '+', a: 6, b: 4, level: 1, form: 'number-blocks' })).toBe(false);
+});
