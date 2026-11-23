@@ -1,0 +1,66 @@
+import { resultOf } from '../core/arith';
+import { maxAnswerLength } from '../core/levels';
+import { el } from './dom';
+import { renderBlocks } from './pictureView';
+import type { ProblemViewModel } from './problemView';
+
+const words = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+const describe = (n: number) => `${words(Math.floor(n / 10), 'ten')} and ${words(n % 10, 'one')}`;
+
+/**
+ * Draw a block problem's question (not its tap choices; see renderChoices). blocks-* forms show the two operands as
+ * dashed block groups with the sign between; blocks-number ends `= [boxes]` using the same `.cell` answer row the other
+ * views use (so typing and the ghost overlay work unchanged); number-blocks is just `a op b = ?`.
+ */
+export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel): void {
+  const { problem: p, entry, phase } = vm;
+  const form = p.form ?? 'blocks-number';
+  const sign = p.op === '-' ? '−' : '+';
+  const op = () => el('span', { class: 'op', 'data-role': 'op' }, sign);
+  const group = (n: number) => el('div', { class: 'group block-group', 'data-n': String(n) }, renderBlocks(n));
+  const children: HTMLElement[] = [];
+
+  if (form === 'number-blocks') {
+    children.push(el('div', { class: 'block-sum' }, `${p.a} ${sign} ${p.b} = ?`));
+  } else {
+    children.push(group(p.a), op(), group(p.b));
+    if (form === 'blocks-number') {
+      const cols = maxAnswerLength(p);
+      const answerClasses = ['answer-row', 'blank-boxes'];
+      if (entry.faded) answerClasses.push('faded');
+      if (phase === 'correct') answerClasses.push('correct');
+      if (entry.focus.kind === 'answer' && phase === 'answering') answerClasses.push('focused');
+      const typed = entry.answer;
+      const row = el('div', { 'data-role': 'answer', class: answerClasses.join(' '), style: `--cols: ${cols}` });
+      for (let c = cols - 1; c >= 0; c--) {
+        row.append(el('span', { class: 'cell', 'data-col': c }, c < typed.length ? typed[typed.length - 1 - c] : ''));
+      }
+      children.push(el('span', { class: 'eq' }, '='), el('div', { class: 'answer-wrap blank-wrap' }, row));
+    } else {
+      children.push(el('span', { class: 'eq' }, '='), el('span', { class: 'eq' }, '?'));
+    }
+  }
+  container.replaceChildren(el('div', {
+    class: 'problem block-problem', 'data-form': form, 'data-a': String(p.a), 'data-b': String(p.b),
+  }, el('div', { class: 'block-line' }, ...children)));
+}
+
+/** Fill the choices row: one big tap button per choice, each a block picture. Wrong and hinted-away picks are disabled and faded. */
+export function renderChoices(host: HTMLElement, vm: ProblemViewModel): void {
+  const { problem: p, phase } = vm;
+  const wrong = new Set(vm.wrongChoices ?? []), dim = new Set(vm.dimmed ?? []);
+  const answer = resultOf(p);
+  const showCorrect = phase === 'correct' || vm.solved === true;
+  const buttons = (p.choices ?? []).map(v => {
+    const cls = ['choice'];
+    const off = wrong.has(v) || dim.has(v);
+    if (wrong.has(v)) cls.push('wrong');
+    if (dim.has(v)) cls.push('dim');
+    if (showCorrect && v === answer) cls.push('correct');
+    return el('button', {
+      type: 'button', class: cls.join(' '), 'data-role': 'choice', 'data-value': String(v),
+      'aria-label': describe(v), disabled: off,
+    }, renderBlocks(v));
+  });
+  host.replaceChildren(...buttons);
+}

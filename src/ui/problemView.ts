@@ -11,6 +11,10 @@ export interface ProblemViewModel {
   ghosts: Record<number, number>;
   highlight: number | null;
   phase: Phase;
+  /** Block tap forms: choice values picked and wrong, hinted away, and whether the hints have shown the answer. */
+  wrongChoices?: number[];
+  dimmed?: number[];
+  solved?: boolean;
 }
 
 /** How each operation is written in the operator cell. */

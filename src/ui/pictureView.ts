@@ -173,3 +173,14 @@ export function renderPicture(container: HTMLElement, state: PictureState | null
   );
   fitPicture(container);
 }
+
+/** The canonical picture of n (0..99): its tens as rods, then its ones as unit squares, in the plain accent colour. */
+export function renderBlocks(n: number): HTMLElement {
+  const tens = Math.floor(n / 10), ones = n % 10;
+  const part = (label: string, count: number) => {
+    const p = renderPart({ label, count, revealed: true } as PicturePart, null, false);
+    p.classList.add(label);
+    return p;
+  };
+  return el('span', { class: 'blocks', 'data-n': String(n) }, part('tens', tens), part('ones', ones));
+}
