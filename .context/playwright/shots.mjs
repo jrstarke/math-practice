@@ -91,8 +91,11 @@ function measure([longHint, expect]) {
   // span, not a cell row (see horizontalProblemView.ts) — so this reads the answer row's leading cell
   // instead. Every row shares the same `.row` height rule, so the value is identical to the old
   // `[data-role="top"] .cell` reading for addition/subtraction too; this is not a behaviour change there.
-  const cell = r('[data-role="answer"] .cell').height;
-  const key = Math.min(...[...document.querySelectorAll('.key')].map(k => k.getBoundingClientRect().height));
+  // A block tap form has no answer row and its pad is hidden (the choices answer it; blockCheck measures those).
+  const cellEl = document.querySelector('[data-role="answer"] .cell');
+  const cell = cellEl ? cellEl.getBoundingClientRect().height : Infinity;
+  const shownKeys = [...document.querySelectorAll('.key')].filter(k => k.offsetParent !== null);
+  const key = shownKeys.length ? Math.min(...shownKeys.map(k => k.getBoundingClientRect().height)) : Infinity;
   const act = Math.min(...[...document.querySelectorAll('.action')].map(k => k.getBoundingClientRect().height));
   if (cell < 38) issues.push(`cell ${cell.toFixed(0)}<38`);
   if (key < 44) issues.push(`key ${key.toFixed(0)}<44`);
@@ -125,7 +128,9 @@ function measure([longHint, expect]) {
 const WORLD_ONLY = !!process.env.WORLD_ONLY;
 // SHAPES_ONLY=1 runs just the blank-shapes flow at the end.
 const SHAPES_ONLY = !!process.env.SHAPES_ONLY;
-for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY ? [] : LEVELS) {
+// BLOCKS_ONLY=1 runs just the block-problems flow at the very end.
+const BLOCKS_ONLY = !!process.env.BLOCKS_ONLY;
+for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY ? [] : LEVELS) {
   const progress = progressFor(level);
   for (const [name, w, h] of views) {
     for (const tip of [false, true]) {
@@ -216,9 +221,14 @@ const roboFixtures = {
 const dayFixture = n => ({ ...progressFor(1), total: 12, day: { date: TODAY, right: 9, days: n - 1, lastDone: YESTERDAY, practised: n - 1 },
   world: { items: [], picksUsed: Math.ceil((n - 1) / 3), offer: null } });
 
-// The dev-only ?shapeShare=0 keeps every other flow on plain arithmetic (a third of add/sub problems are blank shapes by default,
-// and answerNow reads the top/bottom rows a blank problem doesn't have); the shapes flow passes ?shapeShare=1 itself.
-const withShare = q => q.includes('shapeShare') ? q : q ? `${q}&shapeShare=0` : '?shapeShare=0';
+// The dev-only ?shapeShare=0 and ?blockShare=0 keep every other flow on plain arithmetic (by default a third of add/sub problems are
+// blank shapes and a quarter base-ten blocks, and answerNow reads the top/bottom rows neither has); the shapes flow passes
+// ?shapeShare=1 and the blocks flow ?blockShare=1 itself.
+const withShare = q => {
+  const p = new URLSearchParams(q.replace(/^\?/, ''));
+  for (const k of ['shapeShare', 'blockShare']) if (!p.has(k)) p.set(k, '0');
+  return '?' + p.toString();
+};
 async function open(name, w, h, progress, query = '', seed = 7919) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 1000, reducedMotion: RM ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
@@ -230,7 +240,7 @@ async function open(name, w, h, progress, query = '', seed = 7919) {
     Date.now = () => (first ? (first = false, s) : real());
   }, [progress, STORAGE_KEY, seed]);
   await page.goto(URL + withShare(query));
-  await page.waitForSelector('[data-role="answer"]', { state: 'attached' });
+  await page.waitForSelector('[data-role="answer"], [data-role="choice"]', { state: 'attached' }); // a block tap form has no answer row
   await page.waitForTimeout(300); // first ResizeObserver measure
   return { ctx, page, errors };
 }
@@ -282,7 +292,7 @@ const momentCheck = page => page.evaluate(() => {
   return issues;
 });
 
-for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY ? [] : views) {
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY ? [] : views) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/robo-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -381,7 +391,7 @@ for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY ? [] : views) {
 // ---- Short lane: every celebration on the dev preview with a 56 px lane (the smallest momentSize gives), every
 // animation stepped through 5%..95%: slots, balls, goal and (in scenes that don't rotate them) robots' drawn bodies
 // stay inside the lane. The words are left out: their 3-line box is taller than a 56 px lane (a known, older issue).
-if (!WORLD_ONLY && !SHAPES_ONLY) {
+if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY) {
   const scenes = ['high-five', 'jump-together', 'pass', 'dance', 'tower', 'keepy-uppy', 'light-show', 'header', 'cartwheel',
     ...['walk', 'walk-friend', 'dribble', 'hop', 'stop-wave', 'ball-ride', 'cartwheel'].map(x => `stars-${x}`), 'conga-2', 'conga-10'];
   const ROTATING = ['cartwheel', 'dance', 'light-show', 'ball-ride', 'header'];
@@ -520,7 +530,7 @@ const smallRoboCheck = ([items, moment, rm]) => {
   return { out, stats: { hMax, raw: +raw.toFixed(1), door: +door.toFixed(1), floored, feetY: Math.round(feetY), covers: Math.max(0, ...covers) } };
 };
 
-for (const [name, w, h] of SHAPES_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/world-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -711,7 +721,7 @@ const SCALE_MOMENTS = [
   ['conga', 99, '', 'conga', { right: 0, days: 3, practised: 3 }],
   ['day', 41, '', 'day', { right: 9, days: 2, practised: 2 }],
 ];
-for (const [name, w, h] of SHAPES_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
   const issues = new Set();
   const stats = [];
   for (const [wname, items] of Object.entries(SCALE_WORLDS)) {
@@ -793,7 +803,7 @@ const blankCheck = ([stage, op, tables]) => {
   return out;
 };
 const shapesSeen = {};
-for (const op of WORLD_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || BLOCKS_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -851,6 +861,242 @@ for (const op of WORLD_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.f
   const list = [...issues];
   const seen = [1, 2, 3].map(s => `s${s}:${[...shapesSeen[`${op} ${name} s${s}`]].join('/')}`).join(' ');
   console.log(`shapes-${tag0}${name}`.padEnd(22), ok ? 'ok' : 'FAIL', seen, ok ? '' : '\n    ' + list.slice(0, 12).join('\n    ') + (list.length > 12 ? `\n    …+${list.length - 12}` : ''));
+}
+
+// ---- Block problems (2026-11-23): add/sub drawn as base-ten blocks, per view in WORLD_VIEWS and op (BLOCKS_OP=+|-|both, default both).
+// Fixture: the op at arithmetic level 6 (so every block stage's numbers are allowed; the stage cap is ceil(level / 2)), blocks.<op> at
+// stage 1, 2 and 3 in turn (calibrating, so every problem is exactly that stage), ?blockShare=1&shapeShare=0 (every add/sub problem is
+// blocks). The form is random: seeds are opened until each of the three forms has BLOCK_SEEDS problems (default 6). Each state runs
+// measure() plus blockCheck (the question's groups, sign, = and answer boxes inside the stage and not overlapping; typed: boxes >= 38px;
+// tap forms: three choices, side by side with equal tops, inside the controls, below the Hint/Pass row, each picture inside its
+// button, the pad hidden). Per problem: fresh and hint 1 (tap forms: exactly one picture dimmed, never the right one, and it looks faded,
+// not like a wrong tap). The first problem of each stage x form also: tap forms rotate and back with the choices showing, then a wrong tap
+// (red, no answer) and the right tap (green); the typed form Passes (ghost digits in the boxes). Finally (per view) a celebration from a
+// right answer must keep playing when the next problem goes between the pad and the choices.
+// Screenshots: OUT/blocks-[sub-]<view>-s<stage>-<form>-<state>.png (first problem of each stage x form), blocks-<view>-cel-<from>-<to>.png.
+const BLOCK_SEEDS = +(process.env.BLOCK_SEEDS ?? 6);
+const BLOCKS_OP = process.env.BLOCKS_OP ?? 'both';
+const BLOCK_OPS = BLOCKS_OP === 'both' ? ['+', '-'] : [BLOCKS_OP];
+const BLOCK_FORMS = ['blocks-number', 'blocks-blocks', 'number-blocks'];
+const isTapForm = f => f === 'blocks-blocks' || f === 'number-blocks';
+const blockFixture = (op, stage, extra = {}) => ({ ...progressFor(1), unlocked: op === '+' ? ['addition'] : ['addition', 'subtraction'], welcome: null, total: 41,
+  // As for shapes: subtraction needs addition unlocked too, so addition stays in the mix at level 9 and the loop below skips its problems.
+  addition: { level: op === '+' ? 6 : 9, window: [], calibrationLeft: 0 }, subtraction: { level: 6, window: [], calibrationLeft: 0 },
+  blocks: { addition: { level: 1, window: [], calibrationLeft: 10 }, subtraction: { level: 1, window: [], calibrationLeft: 10 },
+    [OP_NAME[op]]: { level: stage, window: [], calibrationLeft: 10 } }, ...extra });
+const BLOCK_QUERY = '?blockShare=1&shapeShare=0';
+const blockNow = page => page.evaluate(() => {
+  const p = document.querySelector('.block-problem');
+  if (!p) return null;
+  const a = +p.dataset.a, b = +p.dataset.b;
+  return { form: p.dataset.form, op: p.dataset.op, a, b, answer: p.dataset.op === '-' ? a - b : a + b };
+});
+const blockCheck = ([op, form]) => {
+  const out = [];
+  const isTap = f => f === 'blocks-blocks' || f === 'number-blocks'; // runs in the page: no outside helpers
+  const r = e => e.getBoundingClientRect();
+  const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+  const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const prob = document.querySelector('.block-problem');
+  if (!prob) return { out: ['not a block problem'] };
+  if (prob.dataset.form !== form) out.push(`form ${prob.dataset.form} is not ${form}`);
+  if (prob.dataset.op !== op) out.push(`op ${prob.dataset.op} is not ${op}`);
+  const area = r(document.querySelector('.problem-area')), stage = r(document.querySelector('.stage'));
+  const line = document.querySelector('.block-line');
+  const parts = [...line.children];
+  for (const e of parts) {
+    const b = r(e), what = e.className || e.tagName;
+    if (!inside(b, area) || !inside(b, stage)) out.push(`${what} outside the stage (${Math.round(b.top)}..${Math.round(b.bottom)} in ${Math.round(area.top)}..${Math.round(area.bottom)}, x ${Math.round(b.left)}..${Math.round(b.right)})`);
+    if (!inside(b, view)) out.push(`${what} off-screen`);
+  }
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+    if (hit(r(parts[i]), r(parts[j]))) out.push(`${parts[i].className} overlaps ${parts[j].className}`);
+  }
+  for (const g of document.querySelectorAll('.block-group')) {
+    const blocks = g.querySelector('.blocks');
+    if (blocks && !inside(r(blocks), r(g))) out.push('blocks spill out of their group');
+  }
+  const sum = document.querySelector('.block-sum');
+  if (sum && parseFloat(getComputedStyle(sum).fontSize) < 24) out.push(`the sum is ${getComputedStyle(sum).fontSize}`);
+  if (sum && sum.scrollWidth > sum.clientWidth + 1) out.push('the sum is wider than its box');
+  const pad = document.querySelector('.pad'), choicesEl = document.querySelector('[data-role="choices"]');
+  let unit = null;
+  if (isTap(form)) {
+    if (pad.offsetParent !== null) out.push('the pad shows on a tap form');
+    const choices = [...document.querySelectorAll('[data-role="choice"]')];
+    if (choices.length !== 3) out.push(`${choices.length} choices`);
+    const ctl = r(document.querySelector('.controls')), act = r(document.querySelector('.actions'));
+    const rects = choices.map(r).sort((a, b) => a.left - b.left);
+    if (rects.length && Math.max(...rects.map(b => b.top)) - Math.min(...rects.map(b => b.top)) > 1) out.push('the choices are not side by side (tops differ)');
+    for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 1) out.push(`choice ${i} overlaps choice ${i - 1}`);
+    for (const [i, c] of choices.entries()) {
+      const b = r(c);
+      if (!inside(b, ctl)) out.push(`choice ${i} outside the controls`);
+      if (!inside(b, view)) out.push(`choice ${i} off-screen`);
+      if (b.top < act.bottom - 1 || hit(b, act)) out.push(`choice ${i} under the Hint/Pass row`);
+      if (b.width < 64 || b.height < 64) out.push(`choice ${i} is ${Math.round(b.width)}x${Math.round(b.height)}`);
+      const pic = c.querySelector('.blocks');
+      const cs = getComputedStyle(c);
+      const content = { left: b.left + parseFloat(cs.borderLeftWidth), right: b.right - parseFloat(cs.borderRightWidth),
+        top: b.top + parseFloat(cs.borderTopWidth), bottom: b.bottom - parseFloat(cs.borderBottomWidth) };
+      if (pic && !inside(r(pic), content)) out.push(`choice ${i}'s picture (${c.dataset.value}) spills out of its button ${Math.round(r(pic).width)}>${Math.round(content.right - content.left)}`);
+      if (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) out.push(`choice ${i} overflows ${c.scrollWidth}x${c.scrollHeight}>${c.clientWidth}x${c.clientHeight}`);
+    }
+    const sq = document.querySelector('.choices .block.square, .choices .block.rod');
+    unit = sq ? r(sq).width : null;
+  } else {
+    if (choicesEl && choicesEl.offsetParent !== null) out.push('choices show on the typed form');
+    const answer = document.querySelector('[data-role="answer"]');
+    const cells = answer ? [...answer.querySelectorAll('.cell')].map(r) : [];
+    if (!cells.length) out.push('no answer boxes');
+    if (cells.some(c => c.height < 38 || c.width < 20)) out.push(`a box is ${Math.round(Math.min(...cells.map(c => c.width)))}x${Math.round(Math.min(...cells.map(c => c.height)))}`);
+    if (cells.some(c => !inside(c, area) || !inside(c, view))) out.push('an answer box is clipped (outside the stage)');
+    for (const g of document.querySelectorAll('[data-role="ghosts"] .cell')) if (!inside(r(g), area)) { out.push('a ghost digit is outside the stage'); break; }
+  }
+  const gsq = document.querySelector('.block-group .block.square, .block-group .block.rod');
+  return { out, unit, groupUnit: gsq ? r(gsq).width : null };
+};
+// Hint dims one wrong picture, never the right one, and a dimmed picture looks faded (not red like a wrong tap).
+const dimCheck = answer => {
+  const out = [];
+  const dim = [...document.querySelectorAll('.choice.dim')];
+  if (dim.length !== 1) out.push(`${dim.length} dimmed choices after a hint`);
+  if (dim.some(d => +d.dataset.value === answer)) out.push('the right picture is dimmed');
+  const plain = document.querySelector('.choice:not(.dim):not(.wrong):not(.correct)');
+  for (const d of dim) {
+    const ds = getComputedStyle(d), ps = plain && getComputedStyle(plain);
+    if (!(+ds.opacity < 1)) out.push('a dimmed picture is not faded');
+    if (ps && ds.borderTopColor !== ps.borderTopColor) out.push(`a dimmed picture's border is ${ds.borderTopColor}, not ${ps.borderTopColor}`);
+    if (ps && ds.backgroundColor !== ps.backgroundColor) out.push(`a dimmed picture's background is ${ds.backgroundColor}`);
+  }
+  return out;
+};
+const wrongCheck = value => {
+  const out = [];
+  const w = document.querySelector(`.choice[data-value="${value}"]`);
+  const plain = document.querySelector('.choice:not(.dim):not(.wrong):not(.correct)');
+  if (!w?.classList.contains('wrong')) return ['a wrong tap is not marked wrong'];
+  if (!w.disabled) out.push('a wrong picture can be tapped again');
+  if (plain && getComputedStyle(w).borderTopColor === getComputedStyle(plain).borderTopColor) out.push('a wrong picture looks like a plain one');
+  if (document.querySelector('.choice.correct')) out.push('a wrong tap showed the right picture');
+  return out;
+};
+const tapChoice = (page, v) => page.dispatchEvent(`[data-role="choice"][data-value="${v}"]`, 'pointerdown');
+
+for (const op of WORLD_ONLY || SHAPES_ONLY || process.env.ROBO_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+  const tag0 = op === '+' ? '' : 'sub-';
+  const issues = new Set();
+  const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
+  const units = [], groupUnits = [];
+  for (const stage of [1, 2, 3]) {
+    const done = Object.fromEntries(BLOCK_FORMS.map(f => [f, 0]));
+    for (let seed = 1; BLOCK_FORMS.some(f => done[f] < BLOCK_SEEDS); seed++) {
+      if (seed > BLOCK_SEEDS * 3 * 12) { add(`s${stage}`, [`only ${JSON.stringify(done)} problems per form after ${seed - 1} seeds`]); break; }
+      const { ctx, page, errors } = await open(name, w, h, blockFixture(op, stage), BLOCK_QUERY, seed * 7919);
+      const now = await blockNow(page);
+      if (!now || now.op !== op || done[now.form] >= BLOCK_SEEDS) { await ctx.close(); continue; }
+      const form = now.form, first = done[form] === 0, n = ++done[form];
+      const tagOf = s => `s${stage} ${form} #${n} ${now.a}${op}${now.b} ${s}`;
+      const shot = state => first ? page.screenshot({ path: `${OUT}/blocks-${tag0}${name}-s${stage}-${form}-${state.replace(/ /g, '-')}.png` }) : null;
+      const snap = async (state, expect = expectFor(name)) => {
+        add(tagOf(state), (await page.evaluate(measure, [undefined, expect])).issues);
+        const res = await page.evaluate(blockCheck, [op, form]);
+        add(tagOf(state), res.out);
+        if (res.unit) units.push(res.unit);
+        if (res.groupUnit) groupUnits.push(res.groupUnit);
+        await shot(state);
+      };
+      await snap('fresh');
+      if (await page.$eval('[data-action="hint"]', b => b.disabled)) add(tagOf('hint'), ['no hint available']);
+      else {
+        await page.dispatchEvent('[data-action="hint"]', 'pointerdown');
+        await page.waitForTimeout(400);
+        await snap('hint1');
+        if (isTapForm(form)) add(tagOf('hint1'), await page.evaluate(dimCheck, now.answer));
+      }
+      if (first && isTapForm(form)) {
+        // A rotation with the choices showing (and the hint up): still three across, inside the controls; then back.
+        await page.setViewportSize({ width: h, height: w });
+        await page.waitForTimeout(500);
+        await snap('rotated', null);
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForTimeout(500);
+        await snap('rotated back');
+        const wrong = await page.$$eval('[data-role="choice"]:not(:disabled)', (cs, a) => cs.map(c => +c.dataset.value).filter(v => v !== a), now.answer);
+        if (!wrong.length) add(tagOf('wrong'), ['no wrong picture left to tap']);
+        else {
+          await tapChoice(page, wrong[0]);
+          await page.waitForTimeout(450);
+          await snap('wrong');
+          add(tagOf('wrong'), await page.evaluate(wrongCheck, wrong[0]));
+        }
+        await tapChoice(page, now.answer);
+        await page.waitForTimeout(600); // after its 0.5 s bounce, before the next problem (ADVANCE_MS 1 s)
+        await snap('right');
+        if (!(await page.$(`.choice.correct[data-value="${now.answer}"]`))) add(tagOf('right'), ['the right tap is not shown right']);
+      } else if (first) {
+        await page.dispatchEvent('[data-action="pass"]', 'pointerdown');
+        await page.waitForTimeout(400);
+        for (let i = 0; i < 12 && !(await page.$('[data-action="next"]')); i++) await page.dispatchEvent('[data-role="bubble"]', 'pointerdown');
+        await page.waitForTimeout(300);
+        await snap('passed');
+      }
+      add(tagOf('errors'), errors); await ctx.close();
+    }
+  }
+  // A right answer, then a next problem on the other side (pad <-> choices): the celebration keeps playing, as for any next problem.
+  if (op === '+') for (const [from, to] of [['typed', 'tap'], ['tap', 'typed']]) {
+    let checked = false;
+    for (let seed = 1; seed <= 80 && !checked; seed++) {
+      const { ctx, page, errors } = await open(name, w, h, blockFixture(op, 2, { total: 39 }), BLOCK_QUERY, seed * 7919);
+      const a = await blockNow(page);
+      if (!a || (isTapForm(a.form) ? 'tap' : 'typed') !== from) { await ctx.close(); continue; }
+      if (isTapForm(a.form)) await tapChoice(page, a.answer);
+      else await page.evaluate(n => {
+        const tap = s => document.querySelector(s).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        for (const d of String(n)) tap(`[data-key="${d}"]`);
+        tap('[data-key="submit"]');
+      }, a.answer);
+      // Poll until the next problem shows; the moment must have been playing just before and still be playing just after.
+      let before = false, next = null;
+      for (let i = 0; i < 40; i++) {
+        const st = await page.evaluate(() => ({ m: !!document.querySelector('[data-moment]') }));
+        const b = await blockNow(page);
+        if (b && (b.a !== a.a || b.b !== a.b || b.form !== a.form)) { next = { ...b, m: st.m }; break; }
+        before = st.m;
+        await page.waitForTimeout(60);
+      }
+      if (!next || (isTapForm(next.form) ? 'tap' : 'typed') !== to || !before) { await ctx.close(); continue; }
+      checked = true;
+      const tag = `cel ${from}->${to} seed ${seed}`;
+      if (!next.m) add(tag, ['the celebration ended when the next problem went between the pad and the choices']);
+      await page.waitForTimeout(400);
+      if (!(await page.$('[data-moment]'))) add(tag, ['the celebration ended within 0.4 s of the next problem']);
+      else {
+        add(tag, await page.evaluate(() => {
+          const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          const parts = [...document.querySelectorAll('[data-role="robo-moment"] :is(.robo-slot, .robo-words, .robo-fireworks, .robo-ball, .robo-goal)')]
+            .map(e => e.getBoundingClientRect()).filter(b => b.width > 0);
+          const out = [];
+          for (const [n, s] of [['problem', '.problem'], ['controls', '.controls'], ['answer', '[data-role="answer"]']]) {
+            const e = document.querySelector(s);
+            if (e && parts.some(p => hit(p, e.getBoundingClientRect()))) out.push(`moment over ${n}`);
+          }
+          return out;
+        }));
+        await page.screenshot({ path: `${OUT}/blocks-${name}-cel-${from}-${to}.png` });
+      }
+      add(tag, errors); await ctx.close();
+    }
+    if (!checked) add(`cel ${from}->${to}`, ['no seed went that way with a celebration; widen the search']);
+  }
+  const ok = issues.size === 0;
+  if (!ok) failures++;
+  const list = [...issues];
+  const stat = xs => xs.length ? `${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)}px` : '-';
+  console.log(`blocks-${tag0}${name}`.padEnd(24), ok ? 'ok' : 'FAIL', `choice unit ${stat(units)}, group unit ${stat(groupUnits)}`,
+    ok ? '' : '\n    ' + list.slice(0, 16).join('\n    ') + (list.length > 16 ? `\n    …+${list.length - 16}` : ''));
 }
 
 await browser.close();

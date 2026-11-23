@@ -8,6 +8,16 @@ const words = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 const describe = (n: number) => `${words(Math.floor(n / 10), 'ten')} and ${words(n % 10, 'one')}`;
 
 /**
+ * How wide renderBlocks(n) draws, in units (styles.css: a rod is 1 unit wide with 0.15 between rods, the ones are a
+ * 4.6-unit column, 0.7 between the two). The choices size their unit so the widest of the three fits its button.
+ */
+export function blocksSpan(n: number): number {
+  const tens = Math.floor(n / 10), ones = n % 10;
+  const rods = tens > 0 ? tens * 1.15 - 0.15 : 0;
+  return ones > 0 ? rods + (tens > 0 ? 0.7 : 0) + 4.6 : rods;
+}
+
+/**
  * Draw a block problem's question (not its tap choices; see renderChoices). blocks-* forms show the two operands as
  * dashed block groups with the sign between; blocks-number ends `= [boxes]` using the same `.cell` answer row and ghost
  * row the blank shapes use (at least BLANK_MIN_BOXES boxes, so typing and Pass's ghost digits work unchanged);
@@ -40,13 +50,14 @@ export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel)
           ? el('span', { class: 'cell ghost', 'data-col': c, 'data-ghost': c }, String(ghosts[c]))
           : el('span', { class: 'cell', 'data-col': c }));
       }
-      children.push(el('span', { class: 'eq' }, '='), el('div', { class: 'answer-wrap blank-wrap' }, ghostRow, row));
+      // '=' and the boxes stay together when the line wraps (a phone): never an '=' at a line's end with the boxes below.
+      children.push(el('span', { class: 'block-tail' }, el('span', { class: 'eq' }, '='), el('div', { class: 'answer-wrap blank-wrap' }, ghostRow, row)));
     } else {
-      children.push(el('span', { class: 'eq' }, '='), el('span', { class: 'eq' }, '?'));
+      children.push(el('span', { class: 'block-tail' }, el('span', { class: 'eq' }, '='), el('span', { class: 'eq' }, '?')));
     }
   }
   container.replaceChildren(el('div', {
-    class: 'problem block-problem', 'data-form': form, 'data-a': String(p.a), 'data-b': String(p.b),
+    class: 'problem block-problem', 'data-form': form, 'data-op': p.op, 'data-a': String(p.a), 'data-b': String(p.b),
   }, el('div', { class: 'block-line' }, ...children)));
 }
 
@@ -68,4 +79,6 @@ export function renderChoices(host: HTMLElement, vm: ProblemViewModel): void {
     }, renderBlocks(v));
   });
   host.replaceChildren(...buttons);
+  // All three at one scale, as big as the widest one allows (styles.css .choice).
+  host.style.setProperty('--span', String(Math.max(1, ...(p.choices ?? []).map(blocksSpan))));
 }

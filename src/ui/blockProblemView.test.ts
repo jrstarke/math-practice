@@ -2,7 +2,7 @@
 import { maxAnswerLength } from '../core/levels';
 import { initialEntry } from '../core/entry';
 import type { Form, Problem } from '../core/types';
-import { renderBlockProblem, renderChoices } from './blockProblemView';
+import { blocksSpan, renderBlockProblem, renderChoices } from './blockProblemView';
 import { renderBlocks } from './pictureView';
 import type { Phase, ProblemViewModel } from './problemView';
 
@@ -99,4 +99,20 @@ test('blocks-number: ghost digits show in a ghost row over the boxes', () => {
   const ghosts = [...c.querySelectorAll<HTMLElement>('[data-role="ghosts"] [data-ghost]')];
   expect(ghosts.map(g => [g.dataset.ghost, g.textContent])).toEqual([['1', '3'], ['0', '8']]);
   expect(count(c, '[data-role="ghosts"] .cell')).toBe(2);
+});
+
+test('the choices row carries the widest picture span, so all three draw at one scale that fits', () => {
+  const c = ch(vm(prob('blocks-blocks')));
+  // 83: 8 rods (8 * 1.15 - 0.15) + 0.7 + the 4.6-unit ones column.
+  expect(Number(c.style.getPropertyValue('--span'))).toBeCloseTo(8 * 1.15 - 0.15 + 0.7 + 4.6);
+});
+
+test('blocksSpan: ones only, tens only, both', () => {
+  expect(blocksSpan(7)).toBeCloseTo(4.6);
+  expect(blocksSpan(30)).toBeCloseTo(3.3);
+  expect(blocksSpan(99)).toBeCloseTo(9 * 1.15 - 0.15 + 0.7 + 4.6);
+});
+
+test('the question root names its op', () => {
+  expect(q(vm(prob('number-blocks', { op: '-', a: 38, b: 15 }))).querySelector<HTMLElement>('.block-problem')!.dataset.op).toBe('-');
 });

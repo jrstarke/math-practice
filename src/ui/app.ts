@@ -229,17 +229,22 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     fitCard();
   }
 
-  /** Measure the layout: stand or peek, and where. Runs after the first render and on every resize. */
-  function measureRobo() {
+  /**
+   * Measure the layout: stand or peek, and where. Runs after the first render and on every resize. `keepMoment`: the
+   * layout moved because the next problem went between the pad and the choices, not a rotation, so a moment still
+   * playing from the last answer keeps going (showNext refits it to the new room) unless Robo's mode changes with it.
+   */
+  function measureRobo(keepMoment = false) {
     // A moment is placed in pixels for the layout it started in; if a rotation or resize moved the stage or the
     // controls it would be in the wrong place (or a second Robo, peek → standing), so it ends.
     const layout = JSON.stringify([rect(stageEl), rect(controlsEl)]);
     // (A world moment ignores this: the math is slid away, and the next problem resizes the stage under it. A real
     // window resize ends it in onResize.)
     const mathAway = worldMoment || slidingBack;
-    if (momentTimer && !mathAway && layout !== roboLayout) endMoment();
+    const mode = deps.roboMode ?? chooseMode(document.documentElement.clientWidth || window.innerWidth, rect(controlsEl));
+    if (momentTimer && !mathAway && layout !== roboLayout && !(keepMoment && mode === roboMode)) endMoment();
     if (!mathAway) roboLayout = layout;
-    roboMode = deps.roboMode ?? chooseMode(document.documentElement.clientWidth || window.innerWidth, rect(controlsEl));
+    roboMode = mode;
     robo.show(roboMode === 'standing' && !pickView && !worldMoment && !slidingBack); // the pick brings its own Robo
     if (roboMode === 'standing' && roboWanted) roboUp(); else roboDown();
     syncMessage();
@@ -468,8 +473,8 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     robo.think();
     render();
     // Going between the pad and a tap form's choices resizes the controls, which Robo's spot (placed above, from the
-    // old controls) and his mode are measured from.
-    if (isTapForm(problem.form) !== wasTapping) measureRobo();
+    // old controls) and his mode are measured from. A celebration from the last answer keeps playing (refitted below).
+    if (isTapForm(problem.form) !== wasTapping) measureRobo(true);
     // A moment still playing from the last answer: fit it to the room under this problem.
     if (momentTimer && !worldMoment) robo.refit(momentPlace());
   }

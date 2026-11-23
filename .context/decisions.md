@@ -76,3 +76,17 @@
 - Layout check for shapes (2026-11-22): shots.mjs forces `?shapeShare=1` in its own flow and `?shapeShare=0` everywhere else; shapes need the dev-only URL value because the default share is 1/3 and a check can't wait for a blank.
 
 - 2026-11-22 (blank shapes final review): typing is limited to the blank's box count (maxAnswerLength = answerColumns for shapes), so a longer wrong entry can no longer hide leading digits. KNOWN EDGE, CLOSED 2026-11-23 by "the blank is at least two boxes wide" (BLANK_MIN_BOXES = 2 in levels.ts, user: "make the blank wider, so it could support up to 10"; a typed 10 now shows and is wrong; box count no longer reveals digit count) — original note: when the sum starts with the answer's digit(s), e.g. `9 + [] = 10`, typing the sum 10 is cut to 1 and counts as right. Closing it needs display and limit separated (let the entry run to sum length, wrong at submit).
+
+## 2026-11-23 Block problems (branch feat/block-problems)
+- Add/sub problems drawn as base-ten blocks in three forms: blocks -> typed number (blocks-number), blocks -> tap one of three block
+  pictures (blocks-blocks), number -> tap a picture (number-blocks). Own 3-stage ladder per op (progress v11 `blocks`), like shapes.
+- **A tap is the answer** at once (no ✓). A wrong tap: that picture turns red-bordered, faded and disabled; "try again"; it only costs
+  the clean score (not-clean), nothing else.
+- **Exactly one dim hint** on the tap forms (a second would leave only the answer); it never dims the right picture nor one she has
+  already ruled out. A dimmed picture is only faded (opacity), not red: it is help, not an error (layout check asserts it).
+- **Shares: shapes first at 1/3 of add/sub, then blocks at 1/4 of the rest** (about 1 in 6 of all add/sub); no blocks in the welcome.
+- Choices: three equal columns (minmax(0, 1fr)); all three pictures drawn at one scale, the widest just fitting its button
+  (renderChoices sets --span, the widest picture in units; .choice is an inline-size container, unit = min(12px, 100cqw / span)).
+  The question's unit follows .problem-area (cqw/cqh), 6-15px.
+- A celebration from a right answer keeps playing when the next problem switches between the pad and the choices (that resize is not a
+  rotation): measureRobo(keepMoment) in showNext; it still ends if Robo's mode (stand/peek) changes with it.

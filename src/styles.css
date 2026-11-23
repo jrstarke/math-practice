@@ -403,14 +403,16 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .message.sr-only { color: transparent; }
 
 /* Block problems (blockProblemView.ts): two dashed groups of base-ten blocks with the sign between, then = and the
-   answer boxes, or a plain "a + b = ?" for the tap forms. --unit is one square; a rod is 1x5 units. Tuned for an iPad
-   portrait stage (about 9px at the mockup's width); the groups wrap rather than overflow. */
-.problem.block-problem { --unit: clamp(7px, 1.6vw, 14px); align-items: center; max-width: 100%; }
+   answer boxes, or a plain "a + b = ?" for the tap forms. --unit is one square; a rod is 1x5 units. It follows the room in
+   .problem-area (a size container: cqw/cqh), so a phone, a landscape iPad and a rotation all fit; the line wraps rather
+   than overflow. (Layout-checked 2026-11-23: shots.mjs BLOCKS_ONLY.) */
+.problem.block-problem { --unit: clamp(6px, min(100cqw / 44, 100cqh / 15), 15px); align-items: center; max-width: 100%; }
 .block-line {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3em 0.4em;
   font-size: calc(var(--cell, 64px) * 0.6); font-weight: 800; line-height: 1;
 }
 .block-line .op, .block-line .eq { color: var(--accent); }
+.block-tail { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; }
 .block-sum { font-size: calc(var(--cell, 64px) * 0.9); font-weight: 800; white-space: nowrap; }
 .block-line .blank-boxes { --cols: 2; grid-template-columns: repeat(var(--cols), 0.85em); }
 .blocks { display: inline-flex; align-items: flex-end; gap: calc(var(--unit) * 0.7); }
@@ -420,15 +422,22 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .blocks .part:empty { display: none; }
 .block-problem .group.block-group { padding: calc(var(--unit) * 1.1) calc(var(--unit) * 1.5); min-height: calc(var(--unit) * 7); max-width: none; border-width: 2px; border-radius: calc(var(--unit) * 1.8); }
 
-.choices { --unit: clamp(7px, 1.6vw, 12px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+/* Three equal columns whatever the pictures' widths (minmax(0, 1fr): a wide picture must not push its neighbours out of the
+   controls). Each button is an inline-size container and its blocks' unit is its width over --span, the widest picture of
+   the three in units (renderChoices), capped at 12px: all three at one scale, the widest just fitting. */
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .choices:empty { display: none; }
 .choice {
-  min-height: 96px; display: flex; align-items: flex-end; justify-content: center; padding: 14px 10px;
+  container-type: inline-size; min-width: 0;
+  min-height: 96px; display: flex; align-items: flex-end; justify-content: center; padding: 14px 8px;
   background: var(--key); border: 3px solid var(--key-shadow); border-radius: 18px; box-shadow: 0 4px 0 var(--key-shadow);
   font: inherit; color: inherit; cursor: pointer;
 }
+.choice .blocks { --unit: min(12px, 100cqw / (var(--span, 15.5) + 0.3)); }
 .choice:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--key-shadow); }
-.choice.wrong, .choice.dim { color: var(--bad); opacity: 0.5; }
+/* A wrong tap is red; a picture the hint took away is only faded (it is help, not an error). */
+.choice.wrong { border-color: var(--bad); box-shadow: 0 4px 0 var(--bad); opacity: 0.55; }
+.choice.dim { opacity: 0.35; }
 .choice.correct { border-color: var(--good); animation: bounce 0.5s ease; }
 @media (prefers-reduced-motion: reduce) { .choice.correct { animation: none; } }
 /* A tap form answers with the choices row; the pad stays in the controls but hidden (.pad's display would beat [hidden]). */

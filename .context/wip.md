@@ -1,6 +1,19 @@
 # WIP (updated 2026-11-22)
 
-## >>> RESUME HERE (updated 2026-11-22)
+## >>> RESUME HERE (updated 2026-11-23)
+- **2026-11-23: BLOCK PROBLEMS built on branch feat/block-problems (local, NOT pushed, NOT merged).** 7 tasks done (core, progress v11,
+  session, hints, view, app wiring, layout check + notes). Spec docs/superpowers/specs/2026-11-23-block-problems-design.md; ledger
+  .superpowers/sdd/2026-11-23-block-problems/ (git-ignored). Add/sub problems as base-ten blocks: blocks -> typed number, blocks -> tap
+  one of three block pictures, number -> tap a picture; own 3-stage ladder per op; about 1 in 6 add/sub problems (1/4 of non-shapes).
+  - Layout check: `BLOCKS_ONLY=1` flow in shots.mjs passes (running.md item 10); SHAPES_ONLY re-run unchanged. Layout fixes made in the
+    browser: choices in three equal columns with all pictures at one scale fitting their buttons, question unit from the stage's room,
+    '=' kept with its boxes on a wrap, a hinted-away picture only faded (wrong tap = red border). Robo's celebration now keeps playing
+    when the next problem switches between pad and choices (it used to be cut off at the switch).
+  - **To check on her iPad** (ipad102-p / -p-tab; dev server `?blockShare=1` to see them often): (1) the three choices fit side by side
+    and are easy to tap; (2) Hint dims exactly one wrong picture and never the right one (it looks faded, not red); (3) a wrong tap is
+    not punished beyond the answer not being clean (no level drop; try again); (4) her arithmetic levels are unchanged after block
+    problems; (5) the update keeps her progress (v10 -> v11).
+  - Next: user decides merge/push (ask first), then the iPad check.
 - **2026-11-23: blank shapes CHECKED ON HER IPAD by the user: "looked reasonable". iPad check is done. Open: finish/verify the uncommitted shots.mjs subtraction flow edit; then pick release 3 (world grows) or a curriculum item.**
 - **Blank shapes (missing-number problems) is BUILT on branch feat/blank-shapes (2026-11-22; local, not pushed, not merged). All 7 tasks done: types, progress v10, stage table, nextProblem/recordResult, hints, blank view + app wiring, layout check + notes.** Spec docs/superpowers/specs/2026-11-20-blank-shapes-design.md; plan docs/superpowers/plans/2026-11-20-blank-shapes.md; ledger .superpowers/sdd/2026-11-20-blank-shapes/progress.md (git-ignored).
   - What it is: about 1 in 3 add/sub problems put the blank elsewhere than after "=" (`6 + [ ] = 10`, `12 = 5 + [ ]`, `8 + 3 = [ ] + 5`). Own 3-stage shape ladder per op (1: sums to 10; 2: sums 11-18, both-sides at + only; 3: two-digit no carry), starts at stage 1 for everyone, capped by her arithmetic level. Shape problems score only the shape ladder. Progress v10 (key math-practice-progress-v10, v9 read once, never written). Own short hints that stop one step short.

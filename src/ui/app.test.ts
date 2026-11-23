@@ -1651,6 +1651,32 @@ describe('block problems', () => {
     throw new Error('no seed gave two tap forms in a row');
   });
 
+  // The choices row is much shorter than the pad, so switching between them moves the controls and the stage. That is not a
+  // rotation: a celebration from the right answer keeps playing into the next problem, as it does for any other next problem.
+  test.each([['typed', 'tapped'], ['tapped', 'typed']])('a celebration keeps playing when the next problem goes from %s to %s', (from, to) => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const tapping = this.ownerDocument.querySelector<HTMLElement>('.pad')?.hidden === true;
+      if (this.classList.contains('controls')) return tapping ? new DOMRect(175, 880, 460, 188) : new DOMRect(175, 640, 460, 428);
+      if (this.classList.contains('stage')) return tapping ? new DOMRect(16, 80, 778, 780) : new DOMRect(16, 80, 778, 540);
+      if (this.classList.contains('problem-anchor')) return new DOMRect(300, 200, 200, 200);
+      return new DOMRect(0, 0, 0, 0);
+    });
+    const kind = (s: ReturnType<typeof setup>) => (tapForm(s.q('.block-problem')?.dataset.form) ? 'tapped' : 'typed');
+    const at39 = { ...defaultProgress(), total: 39, hiddenAt: START };
+    for (let seed = 1; seed < 400; seed++) {
+      const s = setup(seed, { blockShare: 1, roboMode: 'standing' }, at39);
+      if (kind(s) !== from) { s.app.destroy(); continue; }
+      if (from === 'tapped') tapChoice(s, s.correctAnswer());
+      else { s.typeAnswer(s.correctAnswer()); s.tap('[data-key="submit"]'); }
+      expect(s.q('[data-moment="walk"]')).not.toBeNull();
+      s.advance(ADVANCE_MS);
+      if (kind(s) !== to) { s.app.destroy(); continue; }
+      expect(s.q('[data-moment="walk"]')).not.toBeNull();
+      return;
+    }
+    throw new Error(`no seed went from ${from} to ${to}`);
+  });
+
   test('without the dep, the default share still serves block problems too', () => {
     const s = setup(1, { blockShare: undefined });
     let plain = 0, block = 0;

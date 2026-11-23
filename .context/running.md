@@ -68,6 +68,23 @@
      checks the shape against the op's table (mirrors src/core/shapeTables.ts: `-` s1 missing-b, s2 missing-a/flipped, s3 missing-b/missing-a); coverage is per op.
      Screenshots for subtraction: out/shapes-sub-<view>-s<stage>-<state>.png. Runtime: ~15 min per op at the default 24 seeds (measured: 28 min for both ops, 4 views; use a 40+ min timeout
      or run in the background); `SHAPES_ONLY=1 SHAPES_OP=-` alone is ~14 min.
+  10. Block problems (2026-11-23): `?blockShare=<0..1>` (dev only, src/main.ts, stripped from builds) sets the share of add/sub problems that
+     are base-ten blocks (default 1/4 of those that aren't shapes; the shape draw comes first, so the flow also passes shapeShare=0).
+     shots.mjs adds `blockShare=0` (and `shapeShare=0`) to every other flow via withShare. `BLOCKS_ONLY=1` runs just the block flow (last in the
+     script; skipped by WORLD_ONLY/SHAPES_ONLY/ROBO_ONLY): views ipad102-p, ipad102-p-tab, ipad102-l-tab, ip15; ops `BLOCKS_OP=+|-|both`
+     (default both); fixture: the op at arithmetic level 6 (stage 3 needs level >= 5), subtraction also unlocks addition at level 9 (its
+     problems are skipped), blocks.<op>.level = stage 1, 2, 3 (calibrating). The form is random, so seeds are opened until each form
+     (blocks-number typed, blocks-blocks and number-blocks tapped) has `BLOCK_SEEDS` problems (default 6). Each state: measure() (cell/key
+     checks skip what a tap form hides) + blockCheck (question parts inside .problem-area/.stage and not overlapping, typed boxes >= 38px and
+     not clipped, three choices: equal tops, side by side, inside the controls, below Hint/Pass, >= 64px, picture inside its button, pad
+     hidden). Hint 1 on every problem (tap forms: exactly one .choice.dim, never the answer, same border/background as a plain choice, only
+     faded). First problem per stage x form: tap forms rotate and back with the choices showing, a wrong tap (red border, disabled), the right
+     tap (green, checked after the bounce); typed form: Pass to the ghost digits. Per view (addition): a right answer whose next problem
+     goes typed->tapped and tapped->typed must keep its celebration playing ([data-moment] before and after the switch, nothing over
+     problem/controls). The line prints the choice and group unit (px) seen. Screenshots out/blocks-[sub-]<view>-s<stage>-<form>-<state>.png
+     and out/blocks-<view>-cel-<from>-<to>.png. Runtime: measured 11.5 min for both ops, 4 views, BLOCK_SEEDS=6 (run it in the
+     background; BLOCK_SEEDS=1 BLOCKS_OP=+ is a ~3 min smoke run). The views must keep three choices across: a choice's unit can drop to
+     ~5.8px on ip15 (a 9-ten picture), 7-12px on the iPads.
   - Robo poses/moments preview (dev only, not built): /robo-preview.html and /robo-preview.html?moment=walk|walk-friend|<level-up style>|stars-<20-star style>|conga-2|conga-5|conga-10|kick|day-1|day-3|day-7|day-12|welcome|peek|surprise|wrong|right|up (&size=68 for a short lane)
   - Gotchas: $PUBLISH_PORT may already be taken by another process — then Vite picks the next port (check dev.log) and the
     URL must match. Vite's file watcher can miss edits on the /workspace mount: if a run looks like old code,
