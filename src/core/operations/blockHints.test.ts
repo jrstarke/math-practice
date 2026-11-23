@@ -61,15 +61,19 @@ test('revealState merges dim and solved', () => {
   expect(revealState(s, 2)).toMatchObject({ dimmed: [s[0].dim], solved: true });
 });
 
-test('tap forms: the dim hint skips choices already tapped wrong, and never dims the answer', () => {
+test('tap forms: after any wrong tap there is no dim hint (it would leave only the right picture), only the pass-only answer', () => {
   let n = 0;
   for (const p of problems().filter(q => isTapForm(q.form))) {
     n++;
     const result = resultOf(p);
     const [w1, w2] = p.choices!.filter(c => c !== result);
-    const one = solve(p, [w1]);
-    expect(one[0].dim).toBe(w2);
-    expect(hintLimit(one)).toBe(1);
+    for (const one of [solve(p, [w1]), solve(p, [w2])]) {
+      expect(one.some(s => s.dim !== undefined)).toBe(false);
+      expect(one).toHaveLength(1);
+      expect(one[0].solved).toBe(true);
+      expect(one[0].passOnly).toBe(true);
+      expect(hintLimit(one)).toBe(0);
+    }
     const both = solve(p, [w1, w2]);
     expect(both.some(s => s.dim !== undefined)).toBe(false);
     expect(both).toHaveLength(1);

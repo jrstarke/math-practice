@@ -5,7 +5,7 @@ import { pickOp } from './path';
 import { blockStageCap } from './blocks';
 import { defaultProgress, opKey, type OpKey, type Progress } from './progress';
 import { mulberry32 } from './rng';
-import { nextProblem, recordResult, RECENT_LIMIT } from './session';
+import { nextProblem, recordResult, RECENT_LIMIT, same } from './session';
 import type { Problem } from './types';
 
 const both: OpKey[] = ['addition', 'subtraction'];
@@ -284,7 +284,6 @@ test('an identical shape problem in recent is held back by the repeat check at s
   }
   expect(repeats).toBeGreaterThan(0);
 });
-const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form;
 
 // ---- Block problems (Task 3) ----
 const atBlocks = (add: number, bl = 1): Progress => ({ ...atLevels(add), blocks: { addition: calibrating(bl), subtraction: calibrating(bl) } });
@@ -359,6 +358,10 @@ test('block answers adapt only the block ladder', () => {
   expect(other.progress.total).toBe(start.total + 1);
 });
 
-test('the same a and b in two forms are different problems', () => {
-  expect(same({ op: '+', a: 6, b: 4, level: 1, form: 'blocks-blocks' }, { op: '+', a: 6, b: 4, level: 1, form: 'number-blocks' })).toBe(false);
+test('the same a and b in two forms are different problems (the real repeat check)', () => {
+  const x: Problem = { op: '+', a: 6, b: 4, level: 1, form: 'blocks-blocks' };
+  expect(same(x, { ...x, form: 'number-blocks' })).toBe(false);
+  expect(same(x, { ...x })).toBe(true);
+  expect(same(x, { ...x, form: undefined })).toBe(false);
+  expect(same(x, { ...x, b: 5 })).toBe(false);
 });

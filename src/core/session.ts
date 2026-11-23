@@ -20,7 +20,8 @@ export interface AttemptInput {
   firstSubmitMs: number;
 }
 
-const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form;
+/** The repeat check: the same problem, in the same shape or block form. */
+export const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form;
 
 /** Pick an unlocked operation and a level, and generate a problem not seen in `recent`. */
 export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE, blockShare: number = BLOCK_SHARE): Problem {

@@ -19,23 +19,64 @@ test('blockLevelsFor and isTapForm', () => {
   expect(isTapForm(undefined)).toBe(false);
 });
 
-test('blockChoices: 3 distinct integers in 0..99 including the result', () => {
-  for (let r = 0; r <= 99; r++) {
+test('blockChoices: 3 distinct integers in 1..99 including the result, never 0', () => {
+  for (let r = 1; r <= 99; r++) {
     for (let seed = 0; seed < 50; seed++) {
       const c = blockChoices(r, mulberry32(seed));
       expect(c).toHaveLength(3);
       expect(new Set(c).size).toBe(3);
-      expect(c.every(v => Number.isInteger(v) && v >= 0 && v <= 99)).toBe(true);
+      expect(c.every(v => Number.isInteger(v) && v >= 1 && v <= 99)).toBe(true);
       expect(c).toContain(r);
     }
   }
 });
 
-test('blockChoices: wrong answers for 34 come from the candidates', () => {
-  const allowed = new Set([43, 24, 44, 33, 35]);
+test('blockChoices: wrong answers for 34 are plausible mistakes (swapped digits, off by one or two, a ten, a ten and one)', () => {
+  const allowed = new Set([43, 42, 44, 33, 32, 35, 36, 24, 23, 45]);
+  const seen = new Set<number>();
   for (let seed = 0; seed < 300; seed++) {
-    for (const v of blockChoices(34, mulberry32(seed))) if (v !== 34) expect(allowed.has(v)).toBe(true);
+    for (const v of blockChoices(34, mulberry32(seed))) if (v !== 34) { expect(allowed.has(v)).toBe(true); seen.add(v); }
   }
+  expect(seen.has(43)).toBe(true);
+});
+
+test('blockChoices: the right picture is not given away by size (median at most 50%; max and min at least 20% each)', () => {
+  const SEEDS = 300;
+  for (const [lo, hi] of [[1, 20], [10, 99]]) {
+    let median = 0;
+    let total = 0;
+    for (let r = lo; r <= hi; r++) {
+      let mx = 0;
+      let mn = 0;
+      for (let seed = 0; seed < SEEDS; seed++) {
+        const c = [...blockChoices(r, mulberry32(seed * 7919 + r))].sort((x, y) => x - y);
+        if (c[1] === r) median++;
+        if (c[2] === r) mx++;
+        if (c[0] === r) mn++;
+        total++;
+      }
+      if (r >= 3 && r <= 97) { // both ends possible
+        expect(mx / SEEDS).toBeGreaterThanOrEqual(0.2);
+        expect(mn / SEEDS).toBeGreaterThanOrEqual(0.2);
+      }
+    }
+    expect(median / total).toBeLessThanOrEqual(0.5);
+  }
+});
+
+test.each([['+'], ['-']] as const)('makeBlockProblem %s: no tap form has 0 as its result or among its choices', op => {
+  let tap = 0;
+  for (const stage of [1, 2, 3]) {
+    for (let seed = 0; seed < 2000; seed++) {
+      const p = makeBlockProblem(op, stage, 9, mulberry32(seed));
+      if (!isTapForm(p.form)) continue;
+      tap++;
+      expect(resultOf(p)).not.toBe(0);
+      expect(p.choices).not.toContain(0);
+      expect(p.choices).toContain(resultOf(p));
+    }
+  }
+  expect(tap).toBeGreaterThan(1000);
 });
 
 test('blockChoices: the result lands in every slot', () => {

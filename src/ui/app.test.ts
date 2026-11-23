@@ -1498,14 +1498,43 @@ describe('block problems', () => {
     expect(s.answerText()).toBe('12345'.slice(0, boxes));
   });
 
-  test('after a wrong tap, Hint dims the other wrong choice, never the right one', () => {
+  /** The pictures she can still tap. */
+  const tappable = (s: ReturnType<typeof setup>) => choices(s).filter(c => !c.disabled).map(c => Number(c.dataset.value));
+
+  test('after one wrong tap, Hint is disabled ("That\'s every hint!") and dims nothing: it would leave only the right picture', () => {
+    for (const pick of [0, 1]) {
+      const s = tapped();
+      const w = wrongValues(s)[pick];
+      tapChoice(s, w);
+      const hintBtn = s.q('[data-action="hint"]') as HTMLButtonElement;
+      expect(hintBtn.disabled).toBe(true);
+      expect(hintBtn.textContent).toContain("That's every hint!");
+      s.tap('[data-action="hint"]');
+      expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(0);
+      expect(tappable(s)).toHaveLength(2);
+      expect(tappable(s)).toContain(s.correctAnswer());
+      expect(s.q('[data-role="bubble"]')!.textContent).not.toContain('The answer is');
+      s.app.destroy();
+    }
+  });
+
+  test('Hint first (dims one wrong), then a wrong tap on the other: the shown dim stays, nothing is solved, the right one is left because she ruled out the last wrong herself', () => {
     const s = tapped();
-    const [w1, w2] = wrongValues(s);
-    tapChoice(s, w1);
     s.tap('[data-action="hint"]');
-    const dim = choices(s).filter(c => c.classList.contains('dim')).map(c => Number(c.dataset.value));
-    expect(dim).toEqual([w2]);
-    expect(choiceOf(s, s.correctAnswer()).classList.contains('dim')).toBe(false);
+    const dimmed = choices(s).filter(c => c.classList.contains('dim')).map(c => Number(c.dataset.value));
+    expect(dimmed).toHaveLength(1);
+    expect(tappable(s)).toHaveLength(2);
+    const other = wrongValues(s).find(v => v !== dimmed[0])!;
+    tapChoice(s, other);
+    expect(choices(s).filter(c => c.classList.contains('dim')).map(c => Number(c.dataset.value))).toEqual(dimmed);
+    expect(choiceOf(s, other).classList.contains('wrong')).toBe(true);
+    expect(choiceOf(s, s.correctAnswer()).classList.contains('correct')).toBe(false);
+    expect(s.q('[data-role="bubble"]')!.textContent).not.toContain('The answer is');
+    expect((s.q('[data-action="hint"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(tappable(s)).toEqual([s.correctAnswer()]);
+    tapChoice(s, s.correctAnswer());
+    expect(s.saved).toHaveLength(1);
+    expect(s.saved[0].total).toBe(0);
   });
 
   test('with both wrong choices tapped, Hint is disabled and dims nothing', () => {

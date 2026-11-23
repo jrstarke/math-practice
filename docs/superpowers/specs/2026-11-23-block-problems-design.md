@@ -38,7 +38,10 @@ across the iPad in portrait and landscape; and a miss on a block problem never c
   as unit squares, in the app's existing shapes (flat 5x5, rod 1x5, square) and its existing sizing rules.
 - **Answer as blocks.** Three block pictures, tap one. One is correct; the other two are plausible wrong ones built
   from her typical mistakes: tens and ones swapped (43 for 34, when the digits differ), off by one rod (the
-  forgotten-carry/borrow error), off by one square. Every picture is drawn in the canonical form (at most 9 squares),
+  forgotten-carry/borrow error), off by one square, and pairs built from those (off by two squares, off by a rod and a
+  square, the swapped number off by one), so the right one is sometimes the smallest or largest of the three, not
+  usually the middle one. 0 is never a picture (it would draw empty): a tap form never has 0 as its answer or a choice
+  (the typed form may). Every picture is drawn in the canonical form (at most 9 squares),
   so the correct picture is never also "equal to" a wrong one. The wrong pictures are distinct from each other and from
   the right one, and a wrong value is never negative or past 99. The correct picture sits in a random position.
   Neither the position, the size, nor the picture's shape (e.g. only the correct one having squares) gives the answer
@@ -58,7 +61,8 @@ across the iPad in portrait and landscape; and a miss on a block problem never c
   past the cap), as for shapes. - **No block form during the 3-problem welcome** after an unlock, like shapes.
 - **Hints, kept short and never giving the answer** (user's default):
   - Tap-answer forms: one hint dims one wrong picture. With three pictures a second dim would leave the answer alone,
-    so there is exactly one such hint; after that only Pass shows it.
+    so there is exactly one such hint; after that only Pass shows it. After a wrong tap there is no dim hint at all
+    (it would leave only the right picture); a dim already shown before the wrong tap stays.
   - Typed forms (`blocks-number`): hints count the blocks (tens first, then ones: "3 tens and 5 ones") and stop before
     the total; only Pass shows it.
 - **Scoring and typed behaviour are unchanged** for the typed form (same pad, same answer boxes, same faded/shake).

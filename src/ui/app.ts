@@ -507,9 +507,12 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const right = value === answerOf(problem);
     if (!right) {
       wrongChoices = [...wrongChoices, value];
-      // The hint must not dim a picture she has already ruled out (and with both out there is no hint left).
-      steps = solve(problem, wrongChoices);
-      reveal = revealState(steps, hintsShown);
+      // A dim hint after a wrong tap would leave only the right picture, so the hints end here. A dim already shown
+      // stays (it was not this picture: dimmed ones can't be tapped), so keep those steps and the reveal as they are.
+      if (hintsShown === 0) {
+        steps = solve(problem, wrongChoices);
+        reveal = revealState(steps, 0);
+      }
     }
     answered(right, () => choicesHost.querySelector<HTMLElement>(`[data-role="choice"][data-value="${value}"]`));
   }
