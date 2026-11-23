@@ -1,6 +1,7 @@
 import { answerColumns } from './arith';
 import type { Problem } from './types';
 import { OPS } from './operations/registry';
+import { blockLevelsFor, isTapForm } from './blockTables';
 import { balanceCOk, numberLevelsFor, shapesFor } from './shapeTables';
 
 export const MIN_LEVEL = 1;
@@ -9,12 +10,28 @@ export const MAX_LEVEL = 9;
 /** True iff the problem satisfies the rules of its level for its operation (spec §3). */
 export function matchesLevel(p: Problem): boolean {
   if (!OPS[p.op].matchesLevel(p)) return false;
+  if (p.form !== undefined) return matchesBlockForm(p);
+  if (p.choices !== undefined) return false;
   if (p.shape === undefined) return true;
   const stage = p.stage;
   if (stage === undefined || !Number.isInteger(stage) || stage < 1 || stage > 3) return false;
   if (!numberLevelsFor(stage).includes(p.level)) return false;
   if (!shapesFor(p.op, stage).includes(p.shape)) return false;
   return p.shape !== 'balance' || balanceCOk(p.a, p.b, p.c);
+}
+
+function matchesBlockForm(p: Problem): boolean {
+  if (p.op !== '+' && p.op !== '-') return false;
+  if (p.shape !== undefined || p.c !== undefined) return false;
+  const stage = p.stage;
+  if (stage === undefined || !Number.isInteger(stage) || stage < 1 || stage > 3) return false;
+  if (!blockLevelsFor(stage).includes(p.level)) return false;
+  if (!isTapForm(p.form)) return p.choices === undefined;
+  const r = p.op === '+' ? p.a + p.b : p.a - p.b;
+  const ch = p.choices;
+  if (!Array.isArray(ch) || ch.length !== 3) return false;
+  if (!ch.every(v => Number.isInteger(v) && v >= 0 && v <= 99)) return false;
+  return new Set(ch).size === 3 && ch.includes(r);
 }
 
 /** Time within which a first-try answer counts as "quick" (spec §4). */

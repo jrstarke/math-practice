@@ -53,3 +53,20 @@ test('a one-digit blank holds two digits, so the sum shows (and is wrong); a thi
   const two = { op: '+', a: 40, b: 25, level: 4, shape: 'missing-b', stage: 3 } as const;
   expect(press(two, ['2', '5', '9']).answer).toBe('25');
 });
+
+test('matchesLevel on block forms', () => {
+  const tap: Problem = { op: '+', a: 23, b: 4, level: 3, form: 'blocks-blocks', stage: 2, choices: [27, 72, 37] };
+  expect(matchesLevel(tap)).toBe(true);
+  expect(matchesLevel({ ...tap, form: 'number-blocks' })).toBe(true);
+  const typed: Problem = { op: '+', a: 23, b: 4, level: 3, form: 'blocks-number', stage: 2 };
+  expect(matchesLevel(typed)).toBe(true);
+  expect(matchesLevel({ ...tap, shape: 'missing-b' })).toBe(false);
+  expect(matchesLevel({ ...tap, stage: 0 })).toBe(false);
+  expect(matchesLevel({ ...tap, stage: 4 })).toBe(false);
+  expect(matchesLevel({ ...tap, level: 5 })).toBe(false);
+  expect(matchesLevel({ ...tap, choices: undefined })).toBe(false);
+  expect(matchesLevel({ ...tap, choices: [72, 37, 17] })).toBe(false);
+  expect(matchesLevel({ ...tap, choices: [27, 27, 37] })).toBe(false);
+  expect(matchesLevel({ ...tap, choices: [27, 72, 100] })).toBe(false);
+  expect(matchesLevel({ ...typed, choices: [27, 72, 37] })).toBe(false);
+});
