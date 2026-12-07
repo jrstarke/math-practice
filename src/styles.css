@@ -66,6 +66,16 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 }
 /* The build label sits above the mute button, in flow, so it can't run off the top of a short screen. */
 .topbar-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.icon-button[data-action='mute'] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.debug-panel { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(43, 42, 76, 0.55); }
+.debug-card { background: var(--card); color: inherit; border-radius: 16px; padding: 16px 20px; max-width: min(90vw, 360px); font-size: 1rem; box-shadow: 0 4px 0 var(--key-shadow); }
+.debug-card h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.debug-rows { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0 0 12px; }
+.debug-rows dt { color: var(--muted); }
+.debug-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.debug-copy { width: 100%; padding: 10px; border-radius: 12px; font-size: 1rem; background: var(--card); box-shadow: 0 2px 0 var(--key-shadow); }
+.debug-status { min-height: 1.2em; margin-top: 6px; text-align: center; }
+.debug-hint { margin-top: 4px; text-align: center; font-size: 0.75rem; color: var(--muted); }
 .version { font-size: 0.6rem; line-height: 1; white-space: nowrap; color: var(--muted); opacity: 0.7; }
 
 .play { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }

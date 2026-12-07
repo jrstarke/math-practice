@@ -30,6 +30,7 @@ import { createWorldFront } from './world/front';
 import { createSparkles, sparkleCircle, wantsSparkles } from './world/sparkles';
 import { isWorldMoment, worldMomentPlace } from './world/moment';
 import { createPick } from './world/pick';
+import { createDebugPanel } from './debugPanel';
 
 export interface AppDeps {
   root: HTMLElement;
@@ -49,11 +50,15 @@ export interface AppDeps {
   shapeShare?: number;
   /** The share (0..1) of addition and subtraction problems shown as base-ten blocks. Defaults to BLOCK_SHARE; tests and the dev URL set it. */
   blockShare?: number;
+  /** Copies text for the grown-ups' progress panel; defaults to the clipboard. Tests inject it. */
+  copyText?: (text: string) => Promise<boolean>;
   /** Tests only: fix Robo's mode instead of measuring the layout. */
   roboMode?: RoboMode;
 }
 
 export const ADVANCE_MS = 1000;
+/** Holding the mute button this long opens the grown-ups' progress panel. */
+export const DEBUG_HOLD_MS = 2000;
 export const PASS_STEP_MS = 1500;
 /** Hint/Pass ignore taps this soon after Next, so a double-tap on Next cannot pass the new problem. */
 export const ACTION_GUARD_MS = 400;
@@ -112,6 +117,8 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   let tapsReadyAt = -Infinity; // taps and keys are ignored until then (a world celebration just ended)
   let worldSnap = false; // end the world moment without the slide back (a rotation, or a pick covering the app)
   let pickView: { el: HTMLElement; destroy(): void } | null = null;
+  let debugPanel: { el: HTMLElement; doCopy(): Promise<void> } | null = null; // the hidden progress panel (long-press on mute)
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
   let lastCheer: string | null = null; // in memory: the pick's last cheer line, so it doesn't repeat
 
   // Static shell
@@ -603,6 +610,15 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     render();
   }
 
+  function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+  function closeDebug() { debugPanel?.el.remove(); debugPanel = null; }
+  function openDebug() {
+    holdTimer = null;
+    toggleMute(); // the press that started this hold toggled the sound; a hold isn't a tap, so put it back
+    debugPanel = createDebugPanel(progress, deps.version, deps.copyText);
+    root.append(debugPanel.el);
+  }
+
   function handleKey(key: Key) {
     if (phase !== 'answering' || isTapForm(problem.form)) return; // a tap form is answered with its pictures only
     unlockNote = '';
@@ -617,6 +633,10 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   const unlockSound = () => sound.unlock();
   function onPointerDown(e: Event) {
     sound.unlock();
+    if (debugPanel) {
+      if ((e.target as HTMLElement).closest?.('[data-role="debug-copy"]')) void debugPanel.doCopy(); else closeDebug();
+      return;
+    }
     // The pick handles its own taps (its listener has already run); nothing under it may take one.
     if (pickView) return;
     // While the math is away only » does anything.
@@ -626,7 +646,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const keyEl = target.closest<HTMLElement>('[data-key]');
     if (keyEl) { e.preventDefault(); handleKey(keyEl.dataset.key as Key); return; }
     const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
-    if (action === 'mute') { toggleMute(); return; }
+    if (action === 'mute') { toggleMute(); cancelHold(); holdTimer = setTimeout(openDebug, DEBUG_HOLD_MS); return; }
     if (action === 'dismiss-tip') { dismissTip(); return; }
     if (action === 'hint' || action === 'pass') {
       if (now() >= actionsReadyAt) { if (action === 'hint') hint(); else pass(); }
@@ -650,6 +670,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function onKeyDown(e: KeyboardEvent) {
     sound.unlock();
+    if (debugPanel) { if (e.key === 'Escape') closeDebug(); return; }
     if (pickView || worldMoment || now() < tapsReadyAt) return; // the answer under the pick (or the slid-away math) can't change
     const key = keyFromKeyboard(e);
     if (!key) return;
@@ -659,6 +680,8 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   root.addEventListener('pointerdown', onPointerDown);
   root.addEventListener('pointerup', unlockSound);
+  document.addEventListener('pointerup', cancelHold);
+  document.addEventListener('pointercancel', cancelHold);
   window.addEventListener('keydown', onKeyDown);
   sound.setMuted(progress.muted);
   showWorld();
@@ -693,6 +716,10 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     destroy() {
       root.removeEventListener('pointerdown', onPointerDown);
       root.removeEventListener('pointerup', unlockSound);
+      document.removeEventListener('pointerup', cancelHold);
+      document.removeEventListener('pointercancel', cancelHold);
+      cancelHold();
+      closeDebug();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);

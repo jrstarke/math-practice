@@ -1,6 +1,7 @@
 # WIP (updated 2026-11-22)
 
 ## >>> RESUME HERE (updated 2026-11-23)
+- **2026-12-07: block problems LIVE on dev + prod (main = 7c52d2c). Built the hidden progress panel on branch feat/debug-panel (local, not pushed): long-press (2 s) on mute shows her levels (read-only) + "Copy progress" (full JSON); any other tap closes. Next: push to dev, user long-presses on her iPad and pastes the JSON; then brainstorm curriculum item 2 (skip-counting + place value), then 3 (mental-strategy hints), coins = 4.
 - **2026-11-23 (later): final review done; its fix wave 2e1746f (no 0 in tap forms, wrong answers varied so the middle picture isn't a tell, no dim hint after a wrong tap) re-reviewed clean; BLOCKS_ONLY layout rerun passes. Ready for the user to merge/push and check on her iPad.**
 - **2026-11-23: BLOCK PROBLEMS built on branch feat/block-problems (local, NOT pushed, NOT merged).** 7 tasks done (core, progress v11,
   session, hints, view, app wiring, layout check + notes). Spec docs/superpowers/specs/2026-11-23-block-problems-design.md; ledger

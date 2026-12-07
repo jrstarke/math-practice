@@ -2,7 +2,7 @@
 import { defaultProgress, type OpKey, type Progress } from '../core/progress';
 import { hintLimit, solve } from '../core/solver';
 import { localDate } from '../core/days';
-import { ACTION_GUARD_MS, ADVANCE_MS, SLIDE_MS, SLIDE_SETTLE_MS, WORLD_DELAY_MS } from './app';
+import { ACTION_GUARD_MS, ADVANCE_MS, DEBUG_HOLD_MS, SLIDE_MS, SLIDE_SETTLE_MS, WORLD_DELAY_MS } from './app';
 import css from './world/world.css?raw';
 import { setup, START } from './testUtil';
 
@@ -1721,3 +1721,49 @@ describe('block problems', () => {
   });
 });
 
+
+describe('the hidden progress panel (long-press on mute)', () => {
+  const up = () => document.dispatchEvent(new Event('pointerup'));
+
+  test('a plain tap on mute still just toggles the sound', () => {
+    const s = setup();
+    s.tap('[data-action="mute"]');
+    up();
+    s.advance(DEBUG_HOLD_MS + 100);
+    expect(s.q('[data-role="debug-panel"]')).toBeNull();
+    expect(s.saved.at(-1)!.muted).toBe(true);
+  });
+
+  test('holding mute opens the panel with her levels and leaves the sound as it was', () => {
+    const s = setup(1, { version: 'v-test' }, { ...defaultProgress(), addition: { ...defaultProgress().addition, level: 5 } });
+    s.tap('[data-action="mute"]');
+    s.advance(DEBUG_HOLD_MS);
+    const panel = s.q('[data-role="debug-panel"]')!;
+    expect(panel.textContent).toContain('level 5');
+    expect(panel.textContent).toContain('v-test');
+    expect(s.saved.at(-1)!.muted).toBe(false);
+    expect(s.q('[data-action="mute"]')!.textContent).toBe('🔊');
+  });
+
+  test('Copy sends the progress JSON; any other tap closes the panel', async () => {
+    const copyText = vi.fn().mockResolvedValue(true);
+    const s = setup(1, { copyText });
+    s.tap('[data-action="mute"]');
+    s.advance(DEBUG_HOLD_MS);
+    s.tap('[data-role="debug-copy"]');
+    expect(copyText).toHaveBeenCalledOnce();
+    expect(JSON.parse(copyText.mock.calls[0][0]).version).toBe(11);
+    expect(s.q('[data-role="debug-panel"]')).not.toBeNull();
+    s.tap('[data-role="debug-panel"]');
+    expect(s.q('[data-role="debug-panel"]')).toBeNull();
+  });
+
+  test('while the panel is open the pad and the problem do nothing', () => {
+    const s = setup();
+    s.tap('[data-action="mute"]');
+    s.advance(DEBUG_HOLD_MS);
+    s.tap('[data-key="5"]'); // closes the panel, does not type
+    expect(s.q('[data-role="debug-panel"]')).toBeNull();
+    expect(s.answerText()).toBe('');
+  });
+});
