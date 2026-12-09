@@ -90,3 +90,5 @@
   The question's unit follows .problem-area (cqw/cqh), 6-15px.
 - A celebration from a right answer keeps playing when the next problem switches between the pad and the choices (that resize is not a
   rotation): measureRobo(keepMoment) in showNext; it still ends if Robo's mode (stand/peek) changes with it.
+- 2026-12-07: Hidden progress panel: long-press (2 s) on mute shows her levels read-only + "Copy progress" (full JSON); no reset/edit. Added because the app showed no levels and dev/prod storage are separate origins. A hold puts the mute toggle back.
+- 2026-12-09: Item 2 (skip-counting + place value) question styles chosen by user: A, B, D, E (not C number line, not F expanded form). Ladder structure pending (Approach 1 recommended: two ladders, progress v12). See wip.md.
