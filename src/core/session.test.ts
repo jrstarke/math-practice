@@ -2,10 +2,12 @@ import { generate } from './generator';
 import { matchesLevel } from './levels';
 import { pickLevel } from './adaptive';
 import { pickOp } from './path';
-import { blockStageCap } from './blocks';
+import { blockStageCap, BLOCK_SHARE } from './blocks';
+import { SHAPE_SHARE } from './shapes';
 import { defaultProgress, opKey, type OpKey, type Progress } from './progress';
 import { mulberry32 } from './rng';
 import { nextProblem, recordResult, RECENT_LIMIT, same } from './session';
+import { makePlaceProblem, makeSkipProblem, NUMBER_SHARE, SENSE_MASTERED_FACTOR, senseKey, senseMastered, senseShares } from './sense';
 import type { Problem } from './types';
 
 const both: OpKey[] = ['addition', 'subtraction'];
@@ -27,7 +29,7 @@ test('nextProblem avoids the last 10 problems', () => {
     subtraction: { level: 1, window: [], calibrationLeft: 10 },
   };
   for (let i = 0; i < 200; i++) {
-    const n = nextProblem(p, recent, rng);
+    const n = nextProblem(p, recent, rng, SHAPE_SHARE, BLOCK_SHARE, 0);
     expect(recent.some(r => r.op === n.op && r.a === n.a && r.b === n.b && r.shape === n.shape && r.c === n.c && r.form === n.form)).toBe(false);
     recent.push(n);
     if (recent.length > RECENT_LIMIT) recent.shift();
@@ -200,7 +202,7 @@ const atLevels = (add: number, sh = 1): Progress => ({
 test('share 1 on a default progress gives stage-1 missing-b that matches its level', () => {
   const rng = mulberry32(1);
   for (let i = 0; i < 30; i++) {
-    const n = nextProblem(defaultProgress(), [], rng, 1);
+    const n = nextProblem(defaultProgress(), [], rng, 1, BLOCK_SHARE, 0);
     expect(n.shape).toBe('missing-b');
     expect(n.stage).toBe(1);
     expect(matchesLevel(n)).toBe(true);
@@ -211,7 +213,7 @@ test('share 0 never gives a shape and leaves the rng sequence as before', () => 
   const a = mulberry32(9), b = mulberry32(9);
   const p = at4();
   for (let i = 0; i < 50; i++) {
-    const n = nextProblem(p, [], a, 0, 0);
+    const n = nextProblem(p, [], a, 0, 0, 0);
     expect(n.shape).toBeUndefined();
     const op = pickOp(p, b);
     expect(n).toEqual(generate(op, pickLevel(p[opKey(op)], b), b));
@@ -222,11 +224,11 @@ test('stage never exceeds 3 or the arithmetic level', () => {
   const rng = mulberry32(2);
   const hi = atLevels(6);
   const seen = new Set<number>();
-  for (let i = 0; i < 100; i++) seen.add(nextProblem(hi, [], rng, 1).stage!);
+  for (let i = 0; i < 100; i++) seen.add(nextProblem(hi, [], rng, 1, BLOCK_SHARE, 0).stage!);
   expect(Math.max(...seen)).toBeLessThanOrEqual(3);
   expect([...seen]).toEqual([1]);
   const lo = atLevels(2, 3);
-  for (let i = 0; i < 100; i++) expect(nextProblem(lo, [], rng, 1).stage!).toBeLessThanOrEqual(2);
+  for (let i = 0; i < 100; i++) expect(nextProblem(lo, [], rng, 1, BLOCK_SHARE, 0).stage!).toBeLessThanOrEqual(2);
 });
 
 test('no shape during a welcome', () => {
@@ -292,18 +294,18 @@ test('block share 1 gives form problems within the block cap; x/div and welcome 
   const rng = mulberry32(21);
   const p = atBlocks(6, 3);
   for (let i = 0; i < 100; i++) {
-    const n = nextProblem(p, [], rng, 0, 1);
+    const n = nextProblem(p, [], rng, 0, 1, 0);
     expect(n.form).toBeDefined();
     expect(n.stage!).toBeLessThanOrEqual(blockStageCap(p, opKey(n.op) as 'addition' | 'subtraction'));
   }
   const mul = { ...withDivision(5, 3), blocks: p.blocks };
   for (let i = 0; i < 200; i++) {
-    const n = nextProblem(mul, [], rng, 0, 1);
+    const n = nextProblem(mul, [], rng, 0, 1, 0);
     if (n.op === '×' || n.op === '÷') expect(n.form).toBeUndefined();
   }
   const w = { ...atBlocks(4), welcome: { op: 'subtraction' as OpKey, left: 3 } };
   for (let i = 0; i < 100; i++) {
-    const n = nextProblem(w, [], rng, 0, 1);
+    const n = nextProblem(w, [], rng, 0, 1, 0);
     if (n.op === '-') expect(n.form).toBeUndefined();
   }
 });
@@ -312,7 +314,7 @@ test('block share 0 leaves output and rng consumption as before', () => {
   const a = mulberry32(31), b = mulberry32(31);
   const p = at4();
   for (let i = 0; i < 50; i++) {
-    const n = nextProblem(p, [], a, 0, 0);
+    const n = nextProblem(p, [], a, 0, 0, 0);
     const op = pickOp(p, b);
     expect(n).toEqual(generate(op, pickLevel(p[opKey(op)], b), b));
   }
@@ -321,7 +323,7 @@ test('block share 0 leaves output and rng consumption as before', () => {
 test('the shape draw wins over the block draw', () => {
   const rng = mulberry32(41);
   for (let i = 0; i < 50; i++) {
-    const n = nextProblem(atBlocks(5), [], rng, 1, 1);
+    const n = nextProblem(atBlocks(5), [], rng, 1, 1, 0);
     expect(n.shape).toBeDefined();
     expect(n.form).toBeUndefined();
   }
@@ -333,7 +335,7 @@ test('default shares at addition level 5 split about 1/3 shape, 1/6 block, 1/2 o
   let shape = 0, block = 0, plain = 0;
   const N = 6000;
   for (let i = 0; i < N; i++) {
-    const n = nextProblem(p, [], rng);
+    const n = nextProblem(p, [], rng, SHAPE_SHARE, BLOCK_SHARE, 0);
     if (n.shape) shape++; else if (n.form) block++; else plain++;
   }
   expect(Math.abs(shape / N - 1 / 3)).toBeLessThan(0.03);
@@ -364,4 +366,148 @@ test('the same a and b in two forms are different problems (the real repeat chec
   expect(same(x, { ...x })).toBe(true);
   expect(same(x, { ...x, form: undefined })).toBe(false);
   expect(same(x, { ...x, b: 5 })).toBe(false);
+});
+
+// ---- Number-sense problems (Task 5) ----
+const flat = (n: Problem) => `${n.op}${n.a},${n.b},L${n.level},${n.shape ?? ''},${n.form ?? ''},${n.stage ?? ''},${n.c ?? ''}`;
+
+test('numberShare 0 gives the same first 30 problems for seed 1 as before number sense', () => {
+  const rng = mulberry32(1);
+  const got = Array.from({ length: 30 }, () => flat(nextProblem(at4(), [], rng, 1 / 3, 1 / 4, 0)));
+  expect(got).toEqual([
+    "-10,9,L1,missing-b,,1,",
+    "-59,24,L4,,,,",
+    "+5,1,L1,missing-b,,1,",
+    "-1,1,L1,missing-b,,1,",
+    "-7,4,L1,missing-b,,1,",
+    "+22,37,L4,,,,",
+    "+7,2,L1,missing-b,,1,",
+    "+8,1,L1,missing-b,,1,",
+    "-99,86,L4,,,,",
+    "-9,3,L1,missing-b,,1,",
+    "-99,21,L4,,,,",
+    "+3,5,L1,missing-b,,1,",
+    "-9,3,L1,missing-b,,1,",
+    "+51,36,L4,,,,",
+    "+3,5,L1,missing-b,,1,",
+    "+12,27,L4,,,,",
+    "+10,22,L4,,,,",
+    "+32,23,L4,,,,",
+    "+11,13,L4,,,,",
+    "-9,3,L1,,number-blocks,1,",
+    "+27,60,L4,,,,",
+    "-5,5,L1,missing-b,,1,",
+    "+60,29,L4,,,,",
+    "+4,8,L2,,blocks-number,1,",
+    "-2,2,L1,,blocks-number,1,",
+    "-92,90,L4,,,,",
+    "+6,3,L1,,blocks-blocks,1,",
+    "-7,2,L1,,blocks-number,1,",
+    "-17,9,L2,,number-blocks,1,",
+    "+15,13,L4,,,,",
+  ]);
+});
+
+test('numberShare 0 draws from the rng exactly as often as before (239 draws for those 30 problems)', () => {
+  const r = mulberry32(1);
+  let calls = 0;
+  const rng = () => { calls++; return r(); };
+  for (let i = 0; i < 30; i++) nextProblem(at4(), [], rng, 1 / 3, 1 / 4, 0);
+  expect(calls).toBe(239);
+});
+
+test('numberShare 1 gives both kinds, all matching their level', () => {
+  const kinds = new Set<string>();
+  for (let seed = 1; seed <= 200; seed++) {
+    const n = nextProblem(at4(), [], mulberry32(seed), 1 / 3, 1 / 4, 1);
+    expect(n.sense).toBeDefined();
+    expect(matchesLevel(n)).toBe(true);
+    kinds.add(n.sense!.kind);
+  }
+  expect(kinds).toEqual(new Set(['skip', 'place']));
+});
+
+test('a pending welcome gives no sense problem; an answered one leaves welcome alone', () => {
+  const w = { ...at4(), welcome: { op: 'subtraction' as OpKey, left: 3 } };
+  const rng = mulberry32(5);
+  for (let i = 0; i < 100; i++) expect(nextProblem(w, [], rng, 1 / 3, 1 / 4, 1).sense).toBeUndefined();
+  const prob = makeSkipProblem(1, mulberry32(2));
+  expect(record(w, prob, clean).progress.welcome).toEqual({ op: 'subtraction', left: 3 });
+  const plusW = { ...at4(), welcome: { op: 'addition' as OpKey, left: 3 } };
+  expect(record(plusW, prob, clean).progress.welcome).toEqual({ op: 'addition', left: 3 });
+});
+
+test('senseShares quarters a mastered kind; senseMastered needs level 3, a full window, mean >= 0.8', () => {
+  const base = 1 / 6;
+  const p = defaultProgress();
+  expect(senseShares(p, base)).toEqual({ skip: base / 2, place: base / 2 });
+  const m = { ...p, numbers: { skip: p.numbers.skip, place: settled(3, [1, 1, 1, 1, 1]) } };
+  expect(senseShares(m, base).skip).toBeCloseTo(1 / 12, 12);
+  expect(senseShares(m, base).place).toBeCloseTo(1 / 48, 12);
+  expect(SENSE_MASTERED_FACTOR).toBe(0.25);
+  expect(NUMBER_SHARE).toBe(1 / 6);
+  expect(senseMastered(settled(2, [1, 1, 1, 1, 1]))).toBe(false);
+  expect(senseMastered(settled(3, [1, 1, 1, 1]))).toBe(false);
+  expect(senseMastered(settled(3, [1, 1, 0.5, 0.5, 0.5]))).toBe(false);
+  expect(senseMastered(settled(3, [0.79, 0.79, 0.79, 0.79, 0.79]))).toBe(false);
+  expect(senseMastered(settled(3, [0.8, 0.8, 0.8, 0.8, 0.8]))).toBe(true);
+});
+
+test('sense answers adapt only their own ladder', () => {
+  const start = at4();
+  const prob = makeSkipProblem(1, mulberry32(3));
+  const r = record(start, prob, clean);
+  expect(r.progress.numbers.skip.window).toEqual([1]);
+  expect(r.progress.numbers.place).toEqual(start.numbers.place);
+  expect(r.progress.addition).toEqual(start.addition);
+  expect(r.progress.subtraction).toEqual(start.subtraction);
+  expect(r.progress.shapes).toEqual(start.shapes);
+  expect(r.progress.blocks).toEqual(start.blocks);
+  expect(r.progress.unlocked).toEqual(start.unlocked);
+  expect(r.levelChange).toBe(0);
+  expect(r.unlocked).toEqual([]);
+  expect(r.progress.streak).toBe(start.streak + 1);
+  expect(r.progress.total).toBe(start.total + 1);
+  for (const over of [{ passed: true }, { wrongSubmits: 1, hintsUsed: 1 }]) {
+    const m = record(start, prob, { ...clean, ...over });
+    expect(m.progress.addition.level).toBe(4);
+    expect(m.progress.numbers.skip.window.length).toBe(1);
+    expect(m.progress.numbers.skip.window[0]).toBeLessThan(1);
+  }
+  const pl = record(start, makePlaceProblem(1, mulberry32(3)), clean);
+  expect(pl.progress.numbers.place.window).toEqual([1]);
+  expect(pl.progress.numbers.skip).toEqual(start.numbers.skip);
+});
+
+test('a sense answer at another stage changes only streak and total', () => {
+  const start = at4();
+  const r = record(start, makeSkipProblem(2, mulberry32(3)), clean);
+  expect(r.progress.numbers).toEqual(start.numbers);
+  expect(r.progress.streak).toBe(start.streak + 1);
+  expect(r.progress.total).toBe(start.total + 1);
+});
+
+test('same tells skip rows with a different blank apart, and equal rows equal', () => {
+  const row = (r: (number | null)[]): Problem => ({ op: '+', a: 0, b: 0, level: 0, sense: { kind: 'skip', style: 'gap', stage: 2, answer: 20, row: r, step: 5, dir: 1 } });
+  const a = row([10, 15, null, 25, 30]);
+  expect(same(a, row([10, null, 20, 25, 30]))).toBe(false);
+  expect(same(a, row([10, 15, null, 25, 30]))).toBe(true);
+  expect(same(a, { op: '+', a: 0, b: 0, level: 0 })).toBe(false);
+  expect(senseKey(a)).toBe('skip:gap:10,15,_,25,30');
+  const pl: Problem = { op: '+', a: 0, b: 0, level: 0, sense: { kind: 'place', style: 'worth', stage: 2, answer: 40, n: 49, place: 'tens' } };
+  expect(senseKey(pl)).toBe('place:worth:49:tens');
+  expect(senseKey({ op: '+', a: 0, b: 0, level: 0 })).toBe('');
+});
+
+test('a mastered ladder is drawn about a quarter as often over 4000 draws', () => {
+  const count = (p: Progress) => {
+    const rng = mulberry32(8);
+    let place = 0;
+    for (let i = 0; i < 4000; i++) if (nextProblem(p, [], rng, 0, 0, 1 / 3).sense?.kind === 'place') place++;
+    return place;
+  };
+  const open = count(at4());
+  const mast = count({ ...at4(), numbers: { skip: at4().numbers.skip, place: settled(3, [1, 1, 1, 1, 1]) } });
+  expect(open).toBeGreaterThan(400);
+  expect(Math.abs(mast / open - 0.25)).toBeLessThan(0.08);
 });

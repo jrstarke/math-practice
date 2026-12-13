@@ -50,6 +50,7 @@ export interface AppDeps {
   shapeShare?: number;
   /** The share (0..1) of addition and subtraction problems shown as base-ten blocks. Defaults to BLOCK_SHARE; tests and the dev URL set it. */
   blockShare?: number;
+  numberShare?: number;
   /** Copies text for the grown-ups' progress panel; defaults to the clipboard. Tests inject it. */
   copyText?: (text: string) => Promise<boolean>;
   /** Tests only: fix Robo's mode instead of measuring the layout. */
@@ -464,7 +465,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function showNext() {
     const wasTapping = problem !== undefined && isTapForm(problem.form);
-    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE);
+    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? 0);
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };
     firstSubmitted = false;

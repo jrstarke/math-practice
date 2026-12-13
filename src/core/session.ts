@@ -1,4 +1,4 @@
-import { pickLevel, update, type LevelChange } from './adaptive';
+import { pickLevel, SENSE_MAX_STAGE, update, type LevelChange } from './adaptive';
 import { countRightAnswer } from './days';
 import { generate } from './generator';
 import { targetMs } from './levels';
@@ -8,6 +8,7 @@ import type { Rng } from './rng';
 import { score } from './scoring';
 import { blockStageCap, BLOCK_SHARE, makeBlockProblem } from './blocks';
 import { makeShapeProblem, SHAPE_SHARE, stageCap } from './shapes';
+import { makePlaceProblem, makeSkipProblem, NUMBER_SHARE, senseKey, senseShares } from './sense';
 import type { Op, Problem } from './types';
 
 export const RECENT_LIMIT = 10;
@@ -21,10 +22,22 @@ export interface AttemptInput {
 }
 
 /** The repeat check: the same problem, in the same shape or block form. */
-export const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form;
+export const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form && senseKey(x) === senseKey(y);
 
 /** Pick an unlocked operation and a level, and generate a problem not seen in `recent`. */
-export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE, blockShare: number = BLOCK_SHARE): Problem {
+export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE, blockShare: number = BLOCK_SHARE, numberShare: number = NUMBER_SHARE): Problem {
+  if (numberShare > 0 && !(p.welcome !== null && p.welcome.left > 0)) {
+    const shares = senseShares(p, numberShare);
+    const r = rng();
+    const kind = r < shares.skip ? 'skip' : r < shares.skip + shares.place ? 'place' : null;
+    if (kind) {
+      const make = kind === 'skip' ? makeSkipProblem : makePlaceProblem;
+      const stage = Math.min(pickLevel(p.numbers[kind], rng, SENSE_MAX_STAGE), SENSE_MAX_STAGE);
+      let problem = make(stage, rng);
+      for (let i = 1; i < MAX_TRIES && recent.some(x => same(x, problem)); i++) problem = make(stage, rng);
+      return problem;
+    }
+  }
   const op: Op = pickOp(p, rng);
   const key = opKey(op);
   const welcoming = p.welcome !== null && p.welcome.op === key && p.welcome.left > 0;
@@ -63,11 +76,18 @@ export function recordResult(p: Progress, problem: Problem, a: AttemptInput, tod
   const clean = a.wrongSubmits === 0 && a.hintsUsed === 0 && !a.passed;
   const streak = clean ? p.streak + 1 : 0;
   const key = opKey(problem.op);
-  const welcome = p.welcome && p.welcome.op === key ? (p.welcome.left > 1 ? { ...p.welcome, left: p.welcome.left - 1 } : null) : p.welcome;
+  const welcome = problem.sense ? p.welcome : p.welcome && p.welcome.op === key ? (p.welcome.left > 1 ? { ...p.welcome, left: p.welcome.left - 1 } : null) : p.welcome;
   const counted = a.passed ? { streak: p.day, completed: null } : countRightAnswer(p.day, today);
   const dayDone = counted.completed;
   const progress: Progress = { ...p, streak, bestStreak: Math.max(p.bestStreak, streak), total: p.total + (clean ? 1 : 0), welcome, day: counted.streak };
 
+  if (problem.sense) {
+    const kind = problem.sense.kind;
+    if (problem.sense.stage !== p.numbers[kind].level) return { progress, levelChange: 0, unlocked: [], dayDone };
+    const { state } = update(p.numbers[kind], score({ ...a, targetMs: targetMs(problem) }), SENSE_MAX_STAGE);
+    progress.numbers = { ...p.numbers, [kind]: state };
+    return { progress, levelChange: 0, unlocked: [], dayDone };
+  }
   if (problem.shape) {
     const sk = key as ShapeKey;
     if (problem.stage !== p.shapes[sk].level) return { progress, levelChange: 0, unlocked: [], dayDone };

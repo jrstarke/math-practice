@@ -1,5 +1,7 @@
 import { randInt, type Rng } from './rng';
-import type { DigitPlace, Problem, SenseStyle } from './types';
+import { SENSE_MAX_STAGE, type OpState } from './adaptive';
+import type { Progress } from './progress';
+import type { DigitPlace, Problem, SenseKind, SenseStyle } from './types';
 
 /** Time within which a first-try answer counts as "quick", per sense style. */
 export const SENSE_TARGET_MS: Record<SenseStyle, number> = { next: 8000, gap: 9000, worth: 6000, blocks: 8000 };
@@ -181,4 +183,29 @@ export function makePlaceProblem(stage: number, rng: Rng): Problem {
   const answer = (Math.floor(n / PLACE_VALUE[place]) % 10) * PLACE_VALUE[place];
   const choices = worthChoices(n, place, rng);
   return { op: '+', a: 0, b: 0, level: 0, choices, sense: { kind: 'place', style: 'worth', stage, answer, n, place } };
+}
+
+/** The share of all problems that are number sense, split evenly between skip and place. */
+export const NUMBER_SHARE = 1 / 6;
+/** A mastered kind is drawn this fraction as often. */
+export const SENSE_MASTERED_FACTOR = 0.25;
+
+/** Mastered: at the top stage, a full window of 5, mean >= 0.8. */
+export function senseMastered(s: OpState): boolean {
+  if (s.level !== SENSE_MAX_STAGE || s.window.length !== 5) return false;
+  return s.window.reduce((a, b) => a + b, 0) / 5 >= 0.8;
+}
+
+/** The draw probability of each kind out of all problems. */
+export function senseShares(p: Progress, base: number): { skip: number; place: number } {
+  const share = (k: SenseKind) => (base / 2) * (senseMastered(p.numbers[k]) ? SENSE_MASTERED_FACTOR : 1);
+  return { skip: share('skip'), place: share('place') };
+}
+
+/** Identity for the repeat check: '' for a non-sense problem. */
+export function senseKey(p: Problem): string {
+  const s = p.sense;
+  if (!s) return '';
+  if (s.kind === 'skip') return `skip:${s.style}:${(s.row ?? []).map(v => (v === null ? '_' : String(v))).join(',')}`;
+  return `place:${s.style}:${s.n}:${s.place ?? ''}`;
 }
