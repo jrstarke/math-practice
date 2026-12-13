@@ -16,7 +16,7 @@ export function rowUnits(row: readonly (number | null)[], boxes: number): number
 
 /**
  * Draw a number-sense problem's question. skip: a row of five slots, four numbers and the answer boxes in the blank;
- * blocks: a block group, "What number is this?" and `= [boxes]`; worth: "In 305, what is the tens worth?" with the asked
+ * blocks: a block group, "What number is this?" and `= [boxes]`; worth: "In 305, what is the 0 worth?" with the asked
  * digit marked (the three choices are renderChoices').
  */
 export function renderSenseProblem(container: HTMLElement, vm: ProblemViewModel): void {
@@ -45,7 +45,7 @@ export function renderSenseProblem(container: HTMLElement, vm: ProblemViewModel)
     [...text].forEach((d, i) => number.append(el('span', { class: i === asked ? 'digit mark' : 'digit', 'data-place': ['hundreds', 'tens', 'ones'][i + 3 - text.length] }, d)));
     // "In 305," stays together (a wrapped line never starts with the comma); the question follows, on the next line if need be.
     const lead = el('span', { class: 'sense-lead' }, el('span', {}, 'In'), number, el('span', {}, ','));
-    root.append(el('div', { class: 'sense-line sense-worth' }, lead, el('span', { class: 'sense-question' }, `what is the ${place} worth?`)));
+    root.append(el('div', { class: 'sense-line sense-worth' }, lead, el('span', { class: 'sense-question' }, `what is the ${text[asked]} worth?`)));
   }
   container.replaceChildren(root);
 }

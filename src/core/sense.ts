@@ -122,8 +122,11 @@ function shuffle<T>(items: T[], rng: Rng): T[] {
 /**
  * The three choices for "what is this digit worth?": the right worth and two wrong ones, shuffled.
  * Wrong pool: the asked digit at the other places n's length allows, plus each other non-zero digit's
- * plain face and its worth; minus the right worth and 0. A repeated digit (11, 22) can leave fewer than
- * two, so the asked digit at the hundreds place is added then. rng: two pool draws, then Fisher-Yates.
+ * plain face, its worth, and its value at the asked place (49, asking the 4: 90); minus the right worth
+ * and 0. A repeated digit (11, 22) can leave fewer than two, so the asked digit at the hundreds place is
+ * added then. The first wrong value is drawn from the pool members with as many digits as the right
+ * worth (when any exist, so size alone never gives the answer away), the second from the rest.
+ * rng: two pool draws, then Fisher-Yates.
  */
 export function worthChoices(n: number, place: DigitPlace, rng: Rng): number[] {
   const allowed = PLACES.filter(p => PLACE_VALUE[p] <= n);
@@ -139,6 +142,7 @@ export function worthChoices(n: number, place: DigitPlace, rng: Rng): number[] {
     const e = digitAt(p);
     pool.add(e);
     pool.add(e * PLACE_VALUE[p]);
+    pool.add(e * PLACE_VALUE[place]);
   }
   pool.delete(right);
   pool.delete(0);
@@ -146,9 +150,13 @@ export function worthChoices(n: number, place: DigitPlace, rng: Rng): number[] {
   pool.delete(right);
   const rest = [...pool].sort((x, y) => x - y);
   if (rest.length < 2) throw new Error(`Wrong-value pool too small for ${n} at ${place}`);
-  const wrong: number[] = [];
-  for (let k = 0; k < 2; k++) wrong.push(rest.splice(Math.floor(rng() * rest.length), 1)[0]);
-  return shuffle([right, ...wrong], rng);
+  const len = (v: number) => String(v).length;
+  const same = rest.filter(v => len(v) === len(right));
+  const firstFrom = same.length > 0 ? same : rest;
+  const first = firstFrom[Math.floor(rng() * firstFrom.length)];
+  rest.splice(rest.indexOf(first), 1);
+  const second = rest[Math.floor(rng() * rest.length)];
+  return shuffle([right, first, second], rng);
 }
 
 /**

@@ -18,13 +18,13 @@ test('two blanks', () => expect(senseMatches(mk({ row: [10, null, 20, 25, null] 
 test('broken progression', () => expect(senseMatches(mk({ row: [10, 15, 21, 25, null] }))).toBe(false));
 test('answer not the blank term', () => expect(senseMatches(mk({ answer: 31 }))).toBe(false));
 test('negative term', () => expect(senseMatches(mk({ row: [-5, 0, 5, 10, null], answer: 15 }))).toBe(false));
-test('over limit stage 1', () => expect(senseMatches(mk({ row: [80, 85, 90, 95, null], answer: 100 }))).toBe(true));
+test('stage 1 answer may reach exactly 100',() => expect(senseMatches(mk({ row: [80, 85, 90, 95, null], answer: 100 }))).toBe(true));
 test('over limit stage 1 (105)', () => expect(senseMatches(mk({ row: [85, 90, 95, 100, null], answer: 105 }))).toBe(false));
 test('stage 3 step 5 limit 100', () =>
   expect(senseMatches(mk({ stage: 3, row: [115, 110, 105, 100, null], answer: 95, dir: -1 }))).toBe(false));
 test('stage 3 step 10 limit 1000', () =>
   expect(senseMatches(mk({ stage: 3, row: [960, 970, 980, 990, null], answer: 1000, step: 10 }))).toBe(true));
-test('stage 3 step 100 over limit', () =>
+test('stage 3 step 100 may reach exactly 1000',() =>
   expect(senseMatches(mk({ stage: 3, row: [600, 700, 800, 900, null], answer: 1000, step: 100 }))).toBe(true));
 test('stage 3 step 10 over 1000', () =>
   expect(senseMatches(mk({ stage: 3, row: [970, 980, 990, 1000, null], answer: 1010, step: 10 }))).toBe(false));
@@ -171,8 +171,50 @@ describe('worthChoices', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const ch = worthChoices(305, 'tens', mulberry32(seed));
       expect(ch).toContain(0);
-      ch.filter(v => v !== 0).forEach(v => expect([3, 300, 5]).toContain(v));
+      ch.filter(v => v !== 0).forEach(v => expect([3, 300, 5, 30, 50]).toContain(v));
     }
+  });
+
+  test('49 tens offers 90 (the 9 as if in the tens place)', () => {
+    const seen = new Set<number>();
+    for (let seed = 1; seed <= 200; seed++) worthChoices(49, 'tens', mulberry32(seed)).forEach(v => seen.add(v));
+    expect(seen.has(90)).toBe(true);
+  });
+
+  test('size alone never gives the right worth away (tens of two digits, hundreds of three)', () => {
+    const len = (v: number) => String(v).length;
+    const bad: string[] = [];
+    for (const n of cases) {
+      const asks: DigitPlace[] = n < 100 ? ['tens'] : ['hundreds'];
+      for (const place of asks) {
+        const d = Math.floor(n / pv[place]) % 10;
+        const others = n < 100 ? [n % 10] : [Math.floor(n / 10) % 10, n % 10];
+        if (n >= 100 && !others.some(e => e !== 0 && e !== d)) continue;
+        if (n < 100 && n % 10 === d) continue;
+        const right = d * pv[place];
+        for (let seed = 1; seed <= 20; seed++) {
+          const ch = worthChoices(n, place, mulberry32(seed));
+          if (!ch.some(v => v !== right && len(v) === len(right))) bad.push(`${n} ${place} seed ${seed}: ${ch}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('stage 2 tens-asked: the right answer is neither always largest nor always smallest', () => {
+    let largest = 0, smallest = 0, total = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const p = makePlaceProblem(2, mulberry32(seed));
+      if (p.sense!.place !== 'tens') continue;
+      total++;
+      const ch = p.choices!;
+      if (p.sense!.answer === Math.max(...ch)) largest++;
+      if (p.sense!.answer === Math.min(...ch)) smallest++;
+    }
+    expect(total).toBeGreaterThan(100);
+    expect(largest).toBeLessThan(total);
+    expect(smallest).toBeLessThan(total);
+    expect(largest).toBeGreaterThan(0);
   });
 
   test('position of the right value is roughly uniform', () => {

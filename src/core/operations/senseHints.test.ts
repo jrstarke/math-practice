@@ -65,6 +65,12 @@ test('worth hints', () => {
   expect(solve(worth(305, 'hundreds', 300, [300, 3, 30]))[0].text).toBe('The 3 is in the hundreds place. What is one hundred worth?');
 });
 
+test('worth hint 1 for an asked 0 does not nudge toward 10', () => {
+  expect(solve(worth(305, 'tens', 0, [0, 3, 30]))[0].text).toBe('The 0 is in the tens place. How many tens is that?');
+  expect(solve(worth(350, 'ones', 0, [0, 3, 30]))[0].text).toBe('The 0 is in the ones place. How many ones is that?');
+  expect(solve(worth(30, 'ones', 0, [0, 3, 30]))[0].text).toBe('The 0 is in the ones place. How many ones is that?');
+});
+
 test('worth after a wrong tap: no dim, one hint', () => {
   const p = worth(49, 'tens', 40, [4, 40, 9]);
   const s = solve(p, [4]);

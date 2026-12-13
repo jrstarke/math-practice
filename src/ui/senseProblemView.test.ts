@@ -2,7 +2,7 @@
 import { initialEntry } from '../core/entry';
 import type { DigitPlace, Problem, Sense } from '../core/types';
 import { renderChoices } from './blockProblemView';
-import { renderSenseProblem } from './senseProblemView';
+import { renderSenseProblem, rowUnits } from './senseProblemView';
 import type { Phase, ProblemViewModel } from './problemView';
 
 const prob = (sense: Sense, over: Partial<Problem> = {}): Problem => ({ op: '+', a: 0, b: 0, level: 0, sense, ...over });
@@ -59,7 +59,8 @@ test('worth: 305 tens marks only the 0', () => {
   expect(digits.map(d => (d as HTMLElement).dataset.place)).toEqual(['hundreds', 'tens', 'ones']);
   expect(c.querySelectorAll('.mark').length).toBe(1);
   expect(c.querySelector('.mark')!.textContent).toBe('0');
-  expect(c.textContent).toContain('what is the tens worth?');
+  expect(c.textContent).toContain('what is the 0 worth?');
+  expect(c.textContent).not.toContain('tens worth');
 });
 
 test('worth: two digits mark the right place', () => {
@@ -83,4 +84,14 @@ test('choices for worth: number buttons, wrong disabled, dim faded, correct mark
 test('choices for worth: no correct mark while answering', () => {
   const c = ch(vm(worth(305, 'tens', 0, [0, 3, 30])));
   expect(count(c, '.correct')).toBe(0);
+});
+
+describe('rowUnits', () => {
+  test('four-digit row with 4 boxes is about 13.48', () => expect(rowUnits([960, 970, 980, 990, null], 4)).toBeCloseTo(13.48, 1));
+  test('more boxes give a larger value', () =>
+    expect(rowUnits([960, 970, 980, 990, null], 4)).toBeGreaterThan(rowUnits([960, 970, 980, 990, null], 3)));
+  test('value grows with digit count', () =>
+    expect(rowUnits([100, 200, 300, 400, null], 2)).toBeGreaterThan(rowUnits([10, 20, 30, 40, null], 2)));
+  test('a short row is less than the four-digit row', () =>
+    expect(rowUnits([5, 10, 15, 20, null], 2)).toBeLessThan(rowUnits([960, 970, 980, 990, null], 4)));
 });

@@ -34,8 +34,8 @@ export function solveSense(p: Problem, exclude: readonly number[] = []): Step[] 
   }
   const place = s.place ?? 'ones';
   const d = place === 'hundreds' ? Math.floor(n / 100) : place === 'tens' ? Math.floor(n / 10) % 10 : n % 10;
-  const first = place === 'ones'
-    ? `The ${d} is in the ones place. How many ones is that?`
+  const first = place === 'ones' || d === 0
+    ? `The ${d} is in the ${place} place. How many ${place} is that?`
     : `The ${d} is in the ${place} place. What is one ${place === 'tens' ? 'ten' : 'hundred'} worth?`;
   const steps = [step(first)];
   const wrong = exclude.length > 0 ? undefined : (p.choices ?? []).find(c => c !== answer);
