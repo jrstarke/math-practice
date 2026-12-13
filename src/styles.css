@@ -453,18 +453,25 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 /* A tap form answers with the choices row; the pad stays in the controls but hidden (.pad's display would beat [hidden]). */
 .pad[hidden], .choices[hidden] { display: none; }
 
-/* Number-sense problems (senseProblemView.ts). --sf is the font size: the five-slot skip row is 5 slots of 4em plus four 0.3em
-   gaps (21.2em, so a four-digit number or four answer boxes fit a slot); it follows .problem-area's width (cqw) like the
-   block problems, capped by the cell size. Layout-checked at 810pt portrait and landscape: not yet (Task 9). */
-.problem.sense-problem { --sf: min(calc(var(--cell, 64px) * 0.8), calc(97cqw / 21.4)); align-items: center; max-width: 100%; width: 100%; }
+/* Number-sense problems (senseProblemView.ts). --sf is the skip row's font size: the cell size, shrunk so --units (the row's
+   width in em, set by the view from its digits and boxes) fits .problem-area's width, as .blank-line does. The boxes keep a
+   38px floor (a phone's four-digit row can drop the font to ~25px). E's block picture follows the room like the block
+   problems. Layout-checked 2026-12-13 (shots.mjs NUMBERS_ONLY): her iPad both ways and a phone, rows up to 1000. */
+.problem.sense-problem { --sf: min(calc(var(--cell, 64px) * 0.8), calc(94vw / var(--units, 21.4))); align-items: center; max-width: 100%; width: 100%; }
+@supports (container-type: size) {
+  .problem.sense-problem { --sf: min(calc(var(--cell, 64px) * 0.8), calc(94cqw / var(--units, 21.4))); }
+}
 .sense-row {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 0.3em; width: 100%;
+  display: grid; grid-template-columns: repeat(5, auto); justify-content: center; gap: 0 0.5em; width: 100%;
   font-size: var(--sf); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; text-align: center;
 }
 .sense-slot { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0.25em 0; white-space: nowrap; }
 .sense-num { color: var(--ink); }
 .sense-slot .blank-wrap { flex: none; }
+.sense-row .blank-boxes { height: max(1.2em, 38px); grid-template-columns: repeat(var(--cols), max(0.85em, 22px)); }
 .sense-slot .answer-row .cell { margin: 0 1px; }
+.problem.sense-problem[data-style='blocks'] { --unit: clamp(6px, min(100cqw / 30, 100cqh / 16), 15px); }
+.sense-problem .group.block-group { padding: calc(var(--unit) * 1.1) calc(var(--unit) * 1.5); min-height: calc(var(--unit) * 7); max-width: none; border-width: 2px; border-radius: calc(var(--unit) * 1.8); }
 .sense-line {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3em 0.5em;
   font-size: calc(var(--cell, 64px) * 0.6); font-weight: 800; line-height: 1;
@@ -474,7 +481,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .sense-ask { flex-basis: 100%; text-align: center; font-size: 0.6em; color: var(--muted); }
 .sense-worth { font-size: calc(var(--cell, 64px) * 0.5); }
 .sense-number { display: inline-flex; font-size: 1.6em; font-variant-numeric: tabular-nums; }
-.sense-number .digit { padding: 0.05em 0.12em; border-radius: 0.2em; border: 3px solid transparent; }
+.sense-lead { display: inline-flex; align-items: baseline; white-space: nowrap; }
+.sense-lead > :first-child { margin-right: 0.4em; }
+.sense-question { text-align: center; }
+/* Tight digits, so 445 reads as one number; only the asked digit gets the boxed padding. */
+.sense-number .digit { padding: 0.05em 0.01em; border-radius: 0.2em; border: 3px solid transparent; }
+.sense-number .digit.mark { padding: 0.05em 0.1em; margin: 0 0.04em; }
 /* The asked digit: a warm highlight with an accent outline (neither red nor green, which mean wrong and right). */
 .sense-number .digit.mark { background: var(--highlight); border-color: var(--accent); color: var(--accent-ink); }
 .choice.number { align-items: center; min-height: 72px; font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; }
