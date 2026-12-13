@@ -4,9 +4,11 @@ import { focusAnswer, focusScratch, initialEntry, markWrong, pressKey, setScratc
 import { maxAnswerLength } from '../core/levels';
 import type { Progress } from '../core/progress';
 import type { Rng } from '../core/rng';
-import { BLOCK_SHARE, isTapForm } from '../core/blocks';
+import { BLOCK_SHARE } from '../core/blocks';
+import { isTapProblem } from '../core/blockTables';
 import { decideRobo, initialRoboMemory, welcomeWords, type BigMoment, type RoboOutcome } from '../core/robo';
 import { nextProblem, recordResult, RECENT_LIMIT, type AttemptInput } from '../core/session';
+import { NUMBER_SHARE } from '../core/sense';
 import { SHAPE_SHARE } from '../core/shapes';
 import { hintLimit, revealState, solve, type RevealState, type Step } from '../core/solver';
 import type { Problem } from '../core/types';
@@ -17,6 +19,7 @@ import { shake } from './feedback';
 import { createHintBubble } from './hintBubble';
 import { renderBlankProblem } from './blankProblemView';
 import { renderBlockProblem, renderChoices } from './blockProblemView';
+import { renderSenseProblem } from './senseProblemView';
 import { renderHorizontalProblem } from './horizontalProblemView';
 import { createInstallTip, shouldShowInstallTip } from './installTip';
 import { createNumberPad, keyFromKeyboard } from './numberPad';
@@ -50,6 +53,7 @@ export interface AppDeps {
   shapeShare?: number;
   /** The share (0..1) of addition and subtraction problems shown as base-ten blocks. Defaults to BLOCK_SHARE; tests and the dev URL set it. */
   blockShare?: number;
+  /** The share (0..1) of problems that are number sense (skip-counting, place value). Defaults to NUMBER_SHARE; tests and the dev URL set it. */
   numberShare?: number;
   /** Copies text for the grown-ups' progress panel; defaults to the clipboard. Tests inject it. */
   copyText?: (text: string) => Promise<boolean>;
@@ -436,12 +440,12 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   }
 
   function render() {
-    const renderFn = problem.form ? renderBlockProblem : problem.shape ? renderBlankProblem
+    const renderFn = problem.sense ? renderSenseProblem : problem.form ? renderBlockProblem : problem.shape ? renderBlankProblem
       : problem.op === '×' || problem.op === '÷' ? renderHorizontalProblem : renderColumnProblem;
     const vm = { problem, entry, ghosts: reveal.ghosts, highlight: reveal.column, phase,
       wrongChoices, dimmed: reveal.dimmed, solved: reveal.solved };
     renderFn(problemHost, vm);
-    const tapping = isTapForm(problem.form);
+    const tapping = isTapProblem(problem);
     if (tapping) renderChoices(choicesHost, vm); else choicesHost.replaceChildren();
     choicesHost.hidden = !tapping;
     pad.hidden = tapping;
@@ -464,8 +468,8 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   }
 
   function showNext() {
-    const wasTapping = problem !== undefined && isTapForm(problem.form);
-    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? 0);
+    const wasTapping = problem !== undefined && isTapProblem(problem);
+    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE);
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };
     firstSubmitted = false;
@@ -482,7 +486,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     render();
     // Going between the pad and a tap form's choices resizes the controls, which Robo's spot (placed above, from the
     // old controls) and his mode are measured from. A celebration from the last answer keeps playing (refitted below).
-    if (isTapForm(problem.form) !== wasTapping) measureRobo(true);
+    if (isTapProblem(problem) !== wasTapping) measureRobo(true);
     // A moment still playing from the last answer: fit it to the room under this problem.
     if (momentTimer && !worldMoment) robo.refit(momentPlace());
   }
@@ -507,7 +511,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   /** A tap on one of a tap form's pictures is her answer at once. Wrong, hinted-away and repeat taps do nothing. */
   function handleChoice(value: number) {
-    if (phase !== 'answering' || !isTapForm(problem.form) || !problem.choices?.includes(value)) return;
+    if (phase !== 'answering' || !isTapProblem(problem) || !problem.choices?.includes(value)) return;
     if (wrongChoices.includes(value) || reveal.dimmed.includes(value)) return;
     unlockNote = '';
     robo.calm();
@@ -517,9 +521,10 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
       wrongChoices = [...wrongChoices, value];
       // A dim hint after a wrong tap would leave only the right picture, so the hints end here. A dim already shown
       // stays (it was not this picture: dimmed ones can't be tapped), so keep those steps and the reveal as they are.
-      if (hintsShown === 0) {
+      // Re-solving drops the dim step but keeps a text hint on screen (a number problem's hint 1 is text).
+      if (reveal.dimmed.length === 0) {
         steps = solve(problem, wrongChoices);
-        reveal = revealState(steps, 0);
+        reveal = revealState(steps, hintsShown);
       }
     }
     answered(right, () => choicesHost.querySelector<HTMLElement>(`[data-role="choice"][data-value="${value}"]`));
@@ -621,7 +626,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   }
 
   function handleKey(key: Key) {
-    if (phase !== 'answering' || isTapForm(problem.form)) return; // a tap form is answered with its pictures only
+    if (phase !== 'answering' || isTapProblem(problem)) return; // a tap problem is answered with its pictures only
     unlockNote = '';
     robo.calm();
     endGreeting();

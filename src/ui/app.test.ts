@@ -1767,3 +1767,232 @@ describe('the hidden progress panel (long-press on mute)', () => {
     expect(s.answerText()).toBe('');
   });
 });
+
+describe('number-sense problems', () => {
+  type S = ReturnType<typeof setup>;
+  /** Past calibration, with the place ladder at `placeLevel` (place-value "worth" problems start at stage 2). */
+  const settled = (placeLevel: number): Progress => {
+    const base = defaultProgress();
+    return { ...base, numbers: { skip: { ...base.numbers.skip, calibrationLeft: 0 }, place: { ...base.numbers.place, calibrationLeft: 0, level: placeLevel } } };
+  };
+  const withPlaceStage2 = settled(2);
+  const style = (s: S) => s.q('.sense-problem')?.dataset.style;
+  /** The first seed (from 1) whose first problem is a number-sense problem of a wanted style. */
+  function sense(want: (style: string) => boolean, initial: Progress = withPlaceStage2) {
+    for (let seed = 1; seed < 400; seed++) {
+      const s = setup(seed, { numberShare: 1 }, initial);
+      const st = style(s);
+      if (st && want(st)) return s;
+      s.app.destroy();
+    }
+    throw new Error('no seed gave that sense style');
+  }
+  /** The answer, read back from what is on screen. */
+  function answerOf(s: S): number {
+    const st = style(s);
+    if (st === 'blocks') return Number(s.q('.block-group')!.dataset.n);
+    if (st === 'worth') {
+      const digits = [...s.root.querySelectorAll<HTMLElement>('.sense-number .digit')];
+      const mark = digits.find(d => d.classList.contains('mark'))!;
+      return Number(mark.textContent) * { hundreds: 100, tens: 10, ones: 1 }[mark.dataset.place as 'hundreds'];
+    }
+    const slots = [...s.root.querySelectorAll('.sense-slot')];
+    const blank = slots.findIndex(x => x.querySelector('.sense-num') === null);
+    const known = slots.map((x, i) => [i, Number(x.querySelector('.sense-num')?.textContent)] as const).filter(([i]) => i !== blank);
+    const step = (known[1][1] - known[0][1]) / (known[1][0] - known[0][0]);
+    return known[0][1] + (blank - known[0][0]) * step;
+  }
+  const typedStyle = (st: string) => st !== 'worth';
+  const choices = (s: S) => [...s.root.querySelectorAll<HTMLButtonElement>('[data-role="choice"]')];
+  const choiceOf = (s: S, v: number) => s.q(`[data-role="choice"][data-value="${v}"]`)!;
+  const tapChoice = (s: S, v: number) => choiceOf(s, v).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  const wrongValues = (s: S) => choices(s).map(c => Number(c.dataset.value)).filter(v => v !== answerOf(s));
+  const pad = (s: S) => s.q('.pad')!;
+  const hintBtn = (s: S) => s.q('[data-action="hint"]') as HTMLButtonElement;
+  const bubble = (s: S) => s.q('[data-role="bubble"]')!.textContent!;
+  const submitTyped = (s: S, n: number) => { s.typeAnswer(n); s.tap('[data-key="submit"]'); };
+
+  test('a right typed skip answer is correct and scores the skip ladder only', () => {
+    const s = sense(st => st === 'next' || st === 'gap');
+    expect(pad(s).hidden).toBe(false);
+    expect(s.q('.choices')!.hidden).toBe(true);
+    submitTyped(s, answerOf(s));
+    expect(s.q('[data-role="answer"]')!.classList.contains('correct')).toBe(true);
+    expect(s.saved).toHaveLength(1);
+    expect([[1], [0.6]]).toContainEqual(s.saved[0].numbers.skip.window);
+    expect(s.saved[0].numbers.place).toEqual(withPlaceStage2.numbers.place);
+    expect(s.saved[0].addition).toEqual(defaultProgress().addition);
+    expect(s.saved[0].subtraction).toEqual(defaultProgress().subtraction);
+  });
+
+  test('a wrong typed answer says try again and keeps answering', () => {
+    const s = sense(typedStyle);
+    submitTyped(s, answerOf(s) + 1);
+    expect(s.q('[data-role="message"]')!.textContent).toContain('try again');
+    expect(s.saved).toHaveLength(0);
+    s.tap('[data-key="1"]');
+    expect(s.q('[data-action="hint"]')).not.toBeNull();
+  });
+
+  test.each(['next', 'blocks'])('a %s problem shows the pad and hides the choices', (st) => {
+    const s = sense(x => x === st, settled(1));
+    expect(pad(s).hidden).toBe(false);
+    expect(s.q('.choices')!.hidden).toBe(true);
+    expect(choices(s)).toHaveLength(0);
+  });
+
+  test('a worth problem hides the pad, shows three number buttons, and keys do nothing', () => {
+    const s = sense(st => st === 'worth');
+    expect(pad(s).hidden).toBe(true);
+    expect(choices(s)).toHaveLength(3);
+    expect(choices(s).every(c => /^\d+$/.test(c.textContent!))).toBe(true);
+    s.tap('[data-key="1"]');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }));
+    expect(s.root.querySelectorAll('[data-role="answer"] .cell')).toHaveLength(0);
+    expect(s.q('[data-role="message"]')!.textContent).toBe('');
+  });
+
+  test('a right tap is correct', () => {
+    const s = sense(st => st === 'worth');
+    tapChoice(s, answerOf(s));
+    expect(s.saved).toHaveLength(1);
+    expect(s.q('.choice.correct, [data-role="choice"].correct')).not.toBeNull();
+    expect([[1], [0.6]]).toContainEqual(s.saved[0].numbers.place.window);
+  });
+
+  test('a wrong tap disables that button; a later Hint shows only text and the next hint is the pass-only', () => {
+    const s = sense(st => st === 'worth');
+    const w = wrongValues(s)[0];
+    tapChoice(s, w);
+    expect(s.q('[data-role="message"]')!.textContent).toContain('try again');
+    expect((choiceOf(s, w) as HTMLButtonElement).disabled).toBe(true);
+    expect(hintBtn(s).disabled).toBe(false);
+    s.tap('[data-action="hint"]');
+    expect(bubble(s)).toContain('place');
+    expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(0);
+    expect(hintBtn(s).disabled).toBe(true);
+    expect(hintBtn(s).textContent).toContain("That's every hint!");
+    expect(bubble(s)).not.toContain('The answer is');
+  });
+
+  test('Hint before any tap: text, then dims one wrong button (never the right one), then nothing more', () => {
+    const s = sense(st => st === 'worth');
+    s.tap('[data-action="hint"]');
+    expect(bubble(s)).toContain('place');
+    expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(0);
+    s.advance(ACTION_GUARD_MS + 1);
+    s.tap('[data-action="hint"]');
+    const dimmed = [...s.root.querySelectorAll<HTMLElement>('.choice.dim')];
+    expect(dimmed).toHaveLength(1);
+    expect(Number(dimmed[0].dataset.value)).not.toBe(answerOf(s));
+    expect(hintBtn(s).disabled).toBe(true);
+    s.tap('[data-action="hint"]');
+    expect(bubble(s)).not.toContain('The answer is');
+    expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(1);
+  });
+
+  test('a text hint, then a wrong tap, then Hint again: the text stays, nothing is dimmed, and that is every hint', () => {
+    const s = sense(st => st === 'worth');
+    s.tap('[data-action="hint"]');
+    const text = bubble(s);
+    expect(text).not.toBe('');
+    tapChoice(s, wrongValues(s)[0]);
+    expect(bubble(s)).toBe(text);
+    expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(0);
+    expect(hintBtn(s).disabled).toBe(true);
+    expect(hintBtn(s).textContent).toContain("That's every hint!");
+    s.tap('[data-action="hint"]');
+    expect(bubble(s)).toBe(text);
+    expect(s.root.querySelectorAll('.choice.dim')).toHaveLength(0);
+  });
+
+  test('a tap on a typed problem does nothing; taps after correct or passed do nothing', () => {
+    const t = sense(typedStyle);
+    t.root.querySelector('.choices')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(t.saved).toHaveLength(0);
+    const s = sense(st => st === 'worth');
+    tapChoice(s, answerOf(s));
+    for (const v of wrongValues(s)) tapChoice(s, v);
+    expect(s.saved).toHaveLength(1);
+    expect(s.sound.wrong).not.toHaveBeenCalled();
+    const p = sense(st => st === 'worth');
+    p.tap('[data-action="pass"]');
+    p.advance(10000);
+    expect(p.q('[data-action="next"]')).not.toBeNull();
+    for (const v of wrongValues(p)) tapChoice(p, v);
+    expect(p.saved).toHaveLength(1);
+    expect(p.sound.wrong).not.toHaveBeenCalled();
+  });
+
+  test('Pass scores 0 on the number ladder only, with ghosts for a typed problem', () => {
+    const s = sense(typedStyle, defaultProgress()); // calibrating: every problem is at the current level, so it scores
+    const answer = String(answerOf(s));
+    s.tap('[data-action="pass"]');
+    s.advance(10000);
+    expect(s.saved[0].numbers.skip.window.length + s.saved[0].numbers.place.window.length).toBe(1);
+    expect([...s.saved[0].numbers.skip.window, ...s.saved[0].numbers.place.window]).toEqual([0]);
+    expect(s.saved[0].addition).toEqual(defaultProgress().addition);
+    const digits = [...s.root.querySelectorAll('[data-ghost]')]
+      .sort((x, y) => Number(y.getAttribute('data-ghost')) - Number(x.getAttribute('data-ghost')))
+      .map(e => e.textContent).join('');
+    expect(digits).toBe(answer);
+  });
+
+  test('Pass on a worth problem shows the right button', () => {
+    const calibrating = { ...defaultProgress(), numbers: { ...defaultProgress().numbers, place: { ...defaultProgress().numbers.place, level: 2 } } };
+    const s = sense(st => st === 'worth', calibrating);
+    s.tap('[data-action="pass"]');
+    s.advance(10000);
+    expect(s.q('[data-action="next"]')).not.toBeNull();
+    expect(choiceOf(s, answerOf(s)).classList.contains('solved') || choiceOf(s, answerOf(s)).classList.contains('correct')).toBe(true);
+    expect(s.saved[0].numbers.place.level).toBe(1); // a miss scores 0: down a stage while calibrating
+    expect(s.saved[0].numbers.skip).toEqual(defaultProgress().numbers.skip);
+  });
+
+  test('a miss never lowers the arithmetic level', () => {
+    const initial = { ...defaultProgress(), addition: { ...defaultProgress().addition, level: 3 } };
+    const s = sense(typedStyle, initial);
+    s.tap('[data-action="pass"]');
+    s.advance(10000);
+    expect(s.saved[0].addition.level).toBe(3);
+  });
+
+  test('without the dep, the default share still serves number-sense problems', () => {
+    const s = setup(1, { numberShare: undefined });
+    let sensed = 0;
+    for (let i = 0; i < 60; i++) {
+      if (s.q('.sense-problem')) sensed++;
+      s.tap('[data-action="pass"]');
+      s.advance(10000);
+      s.tap('[data-action="next"]');
+      s.advance(ACTION_GUARD_MS + 1);
+    }
+    expect(sensed).toBeGreaterThan(0);
+  });
+
+  test('a celebration keeps playing when the next problem switches between the pad and the choices', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const tapping = this.ownerDocument.querySelector<HTMLElement>('.pad')?.hidden === true;
+      if (this.classList.contains('controls')) return tapping ? new DOMRect(175, 880, 460, 188) : new DOMRect(175, 640, 460, 428);
+      if (this.classList.contains('stage')) return tapping ? new DOMRect(16, 80, 778, 780) : new DOMRect(16, 80, 778, 540);
+      if (this.classList.contains('problem-anchor')) return new DOMRect(300, 200, 200, 200);
+      return new DOMRect(0, 0, 0, 0);
+    });
+    const kind = (s: S) => (style(s) === 'worth' ? 'tapped' : 'typed');
+    const at39 = { ...withPlaceStage2, total: 39, hiddenAt: START };
+    for (const [from, to] of [['typed', 'tapped'], ['tapped', 'typed']]) {
+      let found = false;
+      for (let seed = 1; seed < 600 && !found; seed++) {
+        const s = setup(seed, { numberShare: 1, roboMode: 'standing' }, at39);
+        if (kind(s) !== from) { s.app.destroy(); continue; }
+        if (from === 'tapped') tapChoice(s, answerOf(s)); else submitTyped(s, answerOf(s));
+        expect(s.q('[data-moment="walk"]')).not.toBeNull();
+        s.advance(ADVANCE_MS);
+        if (kind(s) !== to) { s.app.destroy(); continue; }
+        expect(s.q('[data-moment="walk"]')).not.toBeNull();
+        found = true;
+      }
+      expect(found).toBe(true);
+    }
+  });
+});
