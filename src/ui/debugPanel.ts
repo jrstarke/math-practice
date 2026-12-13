@@ -1,9 +1,12 @@
+import type { OpState } from '../core/adaptive';
 import type { Progress } from '../core/progress';
 import { el } from './dom';
 
 const OPS: [string, 'addition' | 'subtraction' | 'multiplication' | 'division'][] = [
   ['Addition', 'addition'], ['Subtraction', 'subtraction'], ['Multiplication', 'multiplication'], ['Division', 'division'],
 ];
+
+const senseText = (s: OpState) => `stage ${s.level}${s.calibrationLeft > 0 ? `, calibrating ${s.calibrationLeft} left` : ''}`;
 
 /** The read-only rows the panel shows: [label, value]. */
 export function debugRows(p: Progress, version?: string): [string, string][] {
@@ -14,6 +17,8 @@ export function debugRows(p: Progress, version?: string): [string, string][] {
   }
   rows.push(['Shapes (+ / −)', `stage ${p.shapes.addition.level} / ${p.shapes.subtraction.level}`]);
   rows.push(['Blocks (+ / −)', `stage ${p.blocks.addition.level} / ${p.blocks.subtraction.level}`]);
+  rows.push(['Skip-counting', senseText(p.numbers.skip)]);
+  rows.push(['Place value', senseText(p.numbers.place)]);
   rows.push(['Stars', String(p.total)]);
   rows.push(['Days in a row', String(p.day.days)]);
   rows.push(['World things', String(p.world.items.length)]);

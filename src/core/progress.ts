@@ -1,6 +1,6 @@
 import { initialOpState, type OpState } from './adaptive';
 import { initialDayStreak, type DayStreak } from './days';
-import type { Op } from './types';
+import type { Op, SenseKind } from './types';
 import { initialWorld, type WorldState } from './world';
 
 export type OpKey = 'addition' | 'subtraction' | 'multiplication' | 'division';
@@ -9,7 +9,7 @@ export type OpKey = 'addition' | 'subtraction' | 'multiplication' | 'division';
 export type ShapeKey = 'addition' | 'subtraction';
 
 export interface Progress {
-  version: 11;
+  version: 12;
   unlocked: OpKey[]; // operations in the mix; once unlocked, always unlocked
   addition: OpState;
   subtraction: OpState;
@@ -32,11 +32,13 @@ export interface Progress {
   shapes: Record<ShapeKey, OpState>;
   /** The block-problem ladder per operation (three stages). */
   blocks: Record<ShapeKey, OpState>;
+  /** The number-sense ladder per kind (skip-counting, place value; three stages). */
+  numbers: Record<SenseKind, OpState>;
 }
 
 export function defaultProgress(): Progress {
   return {
-    version: 11,
+    version: 12,
     unlocked: ['addition'],
     addition: initialOpState(),
     subtraction: initialOpState(),
@@ -53,6 +55,7 @@ export function defaultProgress(): Progress {
     world: initialWorld(),
     shapes: { addition: initialOpState(), subtraction: initialOpState() },
     blocks: { addition: initialOpState(), subtraction: initialOpState() },
+    numbers: { skip: initialOpState(), place: initialOpState() },
   };
 }
 

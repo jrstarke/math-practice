@@ -26,3 +26,11 @@ test('a refused copy says so', async () => {
   await panel.doCopy();
   expect(panel.el.textContent).toContain('Could not copy');
 });
+
+test('rows show the number-sense ladders, with calibration while it lasts', () => {
+  const rows = Object.fromEntries(debugRows(defaultProgress()));
+  expect(rows['Skip-counting']).toBe('stage 1, calibrating 10 left');
+  expect(rows['Place value']).toBe('stage 1, calibrating 10 left');
+  const p = { ...defaultProgress(), numbers: { skip: { level: 3, window: [], calibrationLeft: 0 }, place: defaultProgress().numbers.place } };
+  expect(Object.fromEntries(debugRows(p))['Skip-counting']).toBe('stage 3');
+});
