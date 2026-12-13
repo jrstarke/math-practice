@@ -6,6 +6,24 @@ export type Shape = 'missing-b' | 'missing-a' | 'flipped' | 'balance';
 /** How a block problem is shown and answered: blocks shown/typed number, blocks shown/tap blocks, number shown/tap blocks. */
 export type Form = 'blocks-number' | 'blocks-blocks' | 'number-blocks';
 
+export type SenseKind = 'skip' | 'place';
+/** next: blank is the 5th slot; gap: blank is slot 2, 3 or 4; worth: tap the place value; blocks: type the number shown in blocks. */
+export type SenseStyle = 'next' | 'gap' | 'worth' | 'blocks';
+export type DigitPlace = 'hundreds' | 'tens' | 'ones';
+
+/** A number-sense problem (skip-counting or place value). `row`, `step`, `dir` are for skip; `n` for place; `place` for worth. */
+export interface Sense {
+  kind: SenseKind;
+  style: SenseStyle;
+  stage: number;
+  answer: number;
+  row?: (number | null)[];
+  step?: number;
+  dir?: 1 | -1;
+  n?: number;
+  place?: DigitPlace;
+}
+
 /**
  * A single practice problem. `a` is the top operand in the column layout.
  * For a shape problem, `level` is the arithmetic level its numbers come from
@@ -23,4 +41,6 @@ export interface Problem {
   form?: Form;
   /** Three distinct answers (including the result); present exactly for the tap forms. */
   choices?: number[];
+  /** Number-sense problems only; `op`, `a`, `b`, `level` are placeholders (+, 0, 0, 0) and must not be read. */
+  sense?: Sense;
 }

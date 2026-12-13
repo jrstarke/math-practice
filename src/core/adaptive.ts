@@ -11,6 +11,7 @@ const MISS = 0.3;
 /** A blank shape's ladder has three stages. */
 export const SHAPE_MAX_STAGE = 3;
 export const BLOCK_MAX_STAGE = 3;
+export const SENSE_MAX_STAGE = 3;
 
 export function initialOpState(): OpState {
   return { level: 1, window: [], calibrationLeft: CALIBRATION_PROBLEMS };

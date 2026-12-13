@@ -1,4 +1,4 @@
-import type { Form } from './types';
+import type { Form, Problem } from './types';
 
 /** The arithmetic levels a block stage's numbers come from. */
 export function blockLevelsFor(stage: number): number[] {
@@ -15,4 +15,9 @@ export const FORMS: Form[] = ['blocks-number', 'blocks-blocks', 'number-blocks']
 /** True for the forms answered by tapping one of three block pictures. */
 export function isTapForm(f: Form | undefined): boolean {
   return f === 'blocks-blocks' || f === 'number-blocks';
+}
+
+/** True when the problem is answered by tapping one of three pictures or numbers (a tap block form, or a place-value `worth`). */
+export function isTapProblem(p: Problem): boolean {
+  return isTapForm(p.form) || p.sense?.style === 'worth';
 }
