@@ -1,6 +1,7 @@
 # WIP (updated 2026-11-22)
 
 ## >>> RESUME HERE (updated 2026-12-13)
+- **2026-12-13 (latest): NUMBER SENSE (skip-counting + place value) is BUILT and LIVE ON DEV ONLY** (dev main = a5f17ff = branch feat/number-sense, 12 commits, 1097 tests; local main still 9faa6e5, prod untouched). Spec docs/superpowers/specs/2026-12-13-number-sense-design.md (approved), plan docs/superpowers/plans/2026-12-13-number-sense.md. Progress v12 (numbers.skip/place). **Next: user checks dev on her iPad (checklist in the 2026-12-13 entry below; ?numberShare=1 on dev shows them often), then merge feat/number-sense to main and push prod (ask first).** Left on purpose: skip-row answer-box count reveals digit count (no 2-box floor; user may want one); D tens-asked right answer never the smallest choice; a ladder at stage 3 with a clean window fades to 1/4 share; hundreds flat deferred (decisions.md). After that: item 3 (mental-strategy hints), coins = item 4, release 3 (world grows). Playwright chromium is in /tmp/claude-1000/pw (lost on restart; reinstall per running.md).
 - **2026-12-13: NUMBER SENSE BUILT on branch feat/number-sense (local, NOT pushed, NOT merged).** 9 tasks done: skip-counting rows (A next, B gap, typed),
   place value (E blocks typed, D worth tapped), progress v12 (`numbers: {skip, place}`), hints, views, app wiring, dev `?numberShare`, layout check
   (shots.mjs NUMBERS_ONLY, running.md item 11). Unit tests, tsc, build and the layout flows green. Next: user reviews/merges and pushes to dev, then on HER iPAD check:
@@ -302,3 +303,4 @@ break it); 6) bigger later: soccer mini-game. Cautions: reward the maths not tim
 loss pressure, never punish hint use. Character research is the strongest evidence; customization evidence is thin.
 - 2026-11-08: Robo companion design drafted (docs/superpowers/specs/2026-11-08-robo-companion-design.md), awaiting user approval.
   Her iPad is STILL on iPadOS 15 (upgrade failed; user handling separately) → no container queries; Robo measures in JS.
+- 2026-12-13: number sense pushed to dev main (a5f17ff, branch feat/number-sense; prod/local main not updated). Next: user iPad check, then merge+push prod.
