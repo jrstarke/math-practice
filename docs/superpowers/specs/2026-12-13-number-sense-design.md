@@ -4,7 +4,7 @@ Date: 2026-12-13. Size: project. Follows the pattern of blank shapes (`2026-11-2
 (`2026-11-23-block-problems-design.md`): a style of problem with its own ladder that starts at the bottom for everyone. Research:
 `docs/research/2026-11-19-bc-curriculum-gaps.md`, `2026-11-20-bc-curriculum-recommendation.md` (this is item 2 of its list).
 
-**Status: DRAFT, awaiting the user's approval.** The user chose the question styles (A, B, D, E), Approach 1 (two ladders), and
+**Status: APPROVED by the user 2026-12-13; built on branch feat/number-sense.** The user chose the question styles (A, B, D, E), Approach 1 (two ladders), and
 "stage 3 of place value is numbers only, no hundreds flat" on 2026-12-09 to 2026-12-13.
 
 ## Intent and why
