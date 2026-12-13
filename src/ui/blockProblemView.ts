@@ -1,5 +1,5 @@
-import { resultOf } from '../core/arith';
-import { maxAnswerLength } from '../core/levels';
+import { answerOf, resultOf } from '../core/arith';
+import { answerBoxes } from './answerBoxes';
 import { el } from './dom';
 import { renderBlocks } from './pictureView';
 import type { ProblemViewModel } from './problemView';
@@ -24,7 +24,7 @@ export function blocksSpan(n: number): number {
  * number-blocks is just `a op b = ?`.
  */
 export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel): void {
-  const { problem: p, entry, ghosts, phase } = vm;
+  const { problem: p } = vm;
   const form = p.form ?? 'blocks-number';
   const sign = p.op === '-' ? '−' : '+';
   const op = () => el('span', { class: 'op', 'data-role': 'op' }, sign);
@@ -36,22 +36,8 @@ export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel)
   } else {
     children.push(group(p.a), op(), group(p.b));
     if (form === 'blocks-number') {
-      const cols = maxAnswerLength(p);
-      const answerClasses = ['answer-row', 'blank-boxes'];
-      if (entry.faded) answerClasses.push('faded');
-      if (phase === 'correct') answerClasses.push('correct');
-      if (entry.focus.kind === 'answer' && phase === 'answering') answerClasses.push('focused');
-      const typed = entry.answer;
-      const row = el('div', { 'data-role': 'answer', class: answerClasses.join(' '), style: `--cols: ${cols}` });
-      const ghostRow = el('div', { 'data-role': 'ghosts', class: 'blank-boxes ghost-row', style: `--cols: ${cols}` });
-      for (let c = cols - 1; c >= 0; c--) {
-        row.append(el('span', { class: 'cell', 'data-col': c }, c < typed.length ? typed[typed.length - 1 - c] : ''));
-        ghostRow.append(c in ghosts
-          ? el('span', { class: 'cell ghost', 'data-col': c, 'data-ghost': c }, String(ghosts[c]))
-          : el('span', { class: 'cell', 'data-col': c }));
-      }
       // '=' and the boxes stay together when the line wraps (a phone): never an '=' at a line's end with the boxes below.
-      children.push(el('span', { class: 'block-tail' }, el('span', { class: 'eq' }, '='), el('div', { class: 'answer-wrap blank-wrap' }, ghostRow, row)));
+      children.push(el('span', { class: 'block-tail' }, el('span', { class: 'eq' }, '='), answerBoxes(vm).wrap));
     } else {
       children.push(el('span', { class: 'block-tail' }, el('span', { class: 'eq' }, '='), el('span', { class: 'eq' }, '?')));
     }
@@ -65,7 +51,8 @@ export function renderBlockProblem(container: HTMLElement, vm: ProblemViewModel)
 export function renderChoices(host: HTMLElement, vm: ProblemViewModel): void {
   const { problem: p, phase } = vm;
   const wrong = new Set(vm.wrongChoices ?? []), dim = new Set(vm.dimmed ?? []);
-  const answer = resultOf(p);
+  const sense = p.sense !== undefined;
+  const answer = sense ? answerOf(p) : resultOf(p);
   const showCorrect = phase === 'correct' || vm.solved === true;
   const buttons = (p.choices ?? []).map(v => {
     const cls = ['choice'];
@@ -73,12 +60,14 @@ export function renderChoices(host: HTMLElement, vm: ProblemViewModel): void {
     if (wrong.has(v)) cls.push('wrong');
     if (dim.has(v)) cls.push('dim');
     if (showCorrect && v === answer) cls.push('correct');
+    if (sense) cls.push('number');
     return el('button', {
       type: 'button', class: cls.join(' '), 'data-role': 'choice', 'data-value': String(v),
-      'aria-label': describe(v), disabled: off,
-    }, renderBlocks(v));
+      'aria-label': sense ? String(v) : describe(v), disabled: off,
+    }, sense ? String(v) : renderBlocks(v));
   });
   host.replaceChildren(...buttons);
+  if (sense) { host.style.removeProperty('--span'); return; }
   // All three at one scale, as big as the widest one allows (styles.css .choice).
   host.style.setProperty('--span', String(Math.max(1, ...(p.choices ?? []).map(blocksSpan))));
 }
