@@ -105,3 +105,80 @@ export function makeSkipProblem(stage: number, rng: Rng): Problem {
   const row = full.map((v, i) => (i === blank ? null : v));
   return { op: '+', a: 0, b: 0, level: 0, sense: { kind: 'skip', style, stage, answer: full[blank], row, step, dir } };
 }
+
+const PLACES: DigitPlace[] = ['hundreds', 'tens', 'ones'];
+
+function shuffle<T>(items: T[], rng: Rng): T[] {
+  const a = items.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * The three choices for "what is this digit worth?": the right worth and two wrong ones, shuffled.
+ * Wrong pool: the asked digit at the other places n's length allows, plus each other non-zero digit's
+ * plain face and its worth; minus the right worth and 0. A repeated digit (11, 22) can leave fewer than
+ * two, so the asked digit at the hundreds place is added then. rng: two pool draws, then Fisher-Yates.
+ */
+export function worthChoices(n: number, place: DigitPlace, rng: Rng): number[] {
+  const allowed = PLACES.filter(p => PLACE_VALUE[p] <= n);
+  const digitAt = (p: DigitPlace) => Math.floor(n / PLACE_VALUE[p]) % 10;
+  const d = digitAt(place);
+  const right = d * PLACE_VALUE[place];
+  const pool = new Set<number>();
+  for (const p of allowed) {
+    if (p === place) {
+      continue;
+    }
+    pool.add(d * PLACE_VALUE[p]);
+    const e = digitAt(p);
+    pool.add(e);
+    pool.add(e * PLACE_VALUE[p]);
+  }
+  pool.delete(right);
+  pool.delete(0);
+  if (pool.size < 2 && d !== 0) pool.add(d * 100);
+  pool.delete(right);
+  const rest = [...pool].sort((x, y) => x - y);
+  if (rest.length < 2) throw new Error(`Wrong-value pool too small for ${n} at ${place}`);
+  const wrong: number[] = [];
+  for (let k = 0; k < 2; k++) wrong.push(rest.splice(Math.floor(rng() * rest.length), 1)[0]);
+  return shuffle([right, ...wrong], rng);
+}
+
+/**
+ * Build a place-value problem. The rng is drawn in this fixed order:
+ * stage 1: "multiple of ten?" (< 0.2), then n;
+ * stage 2: n (both digits non-zero), the place (tens or ones, 50/50), then worthChoices;
+ * stage 3: whether a zero is wanted (50/50), n, the place (uniform over three), then worthChoices.
+ */
+export function makePlaceProblem(stage: number, rng: Rng): Problem {
+  if (!Number.isInteger(stage) || stage < 1 || stage > 3) throw new Error(`No place problem for stage ${stage}`);
+  const pick = (xs: number[]) => xs[Math.floor(rng() * xs.length)];
+  const range = (lo: number, hi: number, ok: (v: number) => boolean) => {
+    const out: number[] = [];
+    for (let v = lo; v <= hi; v++) if (ok(v)) out.push(v);
+    return out;
+  };
+  if (stage === 1) {
+    const ten = rng() < 0.2;
+    const n = pick(range(10, 99, v => (v % 10 === 0) === ten));
+    return { op: '+', a: 0, b: 0, level: 0, sense: { kind: 'place', style: 'blocks', stage, answer: n, n } };
+  }
+  let n: number;
+  let place: DigitPlace;
+  if (stage === 2) {
+    n = pick(range(11, 99, v => !String(v).includes('0')));
+    place = rng() < 0.5 ? 'tens' : 'ones';
+  } else {
+    const zero = rng() < 0.5;
+    n = pick(range(100, 999, v => String(v).includes('0') === zero));
+    place = PLACES[Math.floor(rng() * 3)];
+  }
+  const answer = (Math.floor(n / PLACE_VALUE[place]) % 10) * PLACE_VALUE[place];
+  const choices = worthChoices(n, place, rng);
+  return { op: '+', a: 0, b: 0, level: 0, choices, sense: { kind: 'place', style: 'worth', stage, answer, n, place } };
+}

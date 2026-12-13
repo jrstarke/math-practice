@@ -1,7 +1,7 @@
-import { makeSkipProblem, senseMatches } from './sense';
+import { makePlaceProblem, makeSkipProblem, senseMatches, worthChoices } from './sense';
 import { matchesLevel } from './levels';
 import { mulberry32 } from './rng';
-import type { Problem, Sense } from './types';
+import type { DigitPlace, Problem, Sense } from './types';
 
 const mk = (s: Partial<Sense>, extra: Partial<Problem> = {}): Problem => ({
   op: '+', a: 0, b: 0, level: 0, ...extra,
@@ -123,5 +123,118 @@ describe('makeSkipProblem', () => {
   test('stage outside 1..3 throws', () => {
     expect(() => makeSkipProblem(4, mulberry32(1))).toThrow();
     expect(() => makeSkipProblem(0, mulberry32(1))).toThrow();
+  });
+});
+
+describe('worthChoices', () => {
+  const placesFor = (n: number): DigitPlace[] => (n >= 100 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']);
+  const pv = { hundreds: 100, tens: 10, ones: 1 } as const;
+  const cases: number[] = [];
+  for (let n = 11; n <= 99; n++) if (!String(n).includes('0')) cases.push(n);
+  for (let n = 100; n <= 999; n++) cases.push(n);
+
+  test('exhaustive: 3 distinct, right included, no stray zero, <= 999, never short', () => {
+    const bad: string[] = [];
+    for (const n of cases) {
+      for (const place of placesFor(n)) {
+        const right = (Math.floor(n / pv[place]) % 10) * pv[place];
+        for (let seed = 1; seed <= 20; seed++) {
+          const ch = worthChoices(n, place, mulberry32(seed));
+          const ok = ch.length === 3 && new Set(ch).size === 3 && ch.includes(right)
+            && (right === 0 || !ch.includes(0)) && Math.max(...ch) <= 999;
+          if (!ok) bad.push(`${n} ${place} seed ${seed}: ${ch}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('49 tens', () => {
+    const wrong = new Set<number>();
+    for (let seed = 1; seed <= 50; seed++) {
+      const ch = worthChoices(49, 'tens', mulberry32(seed));
+      expect(ch).toContain(40);
+      ch.filter(v => v !== 40).forEach(v => wrong.add(v));
+    }
+    expect(wrong.has(4)).toBe(true);
+    expect(wrong.has(9) || wrong.has(90)).toBe(true);
+    expect(wrong.has(400)).toBe(false);
+  });
+
+  test('11 tens is exactly {1, 10, 100}', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      expect([...worthChoices(11, 'tens', mulberry32(seed))].sort((a, b) => a - b)).toEqual([1, 10, 100]);
+    }
+  });
+
+  test('305 tens (the zero)', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const ch = worthChoices(305, 'tens', mulberry32(seed));
+      expect(ch).toContain(0);
+      ch.filter(v => v !== 0).forEach(v => expect([3, 300, 5]).toContain(v));
+    }
+  });
+
+  test('position of the right value is roughly uniform', () => {
+    const slots = [0, 0, 0];
+    for (let seed = 1; seed <= 600; seed++) slots[worthChoices(49, 'tens', mulberry32(seed)).indexOf(40)]++;
+    slots.forEach(c => { expect(c / 600).toBeGreaterThanOrEqual(0.25); expect(c / 600).toBeLessThanOrEqual(0.42); });
+  });
+});
+
+describe('makePlaceProblem', () => {
+  test('throws outside 1..3', () => {
+    expect(() => makePlaceProblem(0, mulberry32(1))).toThrow();
+    expect(() => makePlaceProblem(4, mulberry32(1))).toThrow();
+  });
+
+  test('stage 1: blocks, 10..99, about 1 in 5 multiples of ten', () => {
+    let tens = 0;
+    for (let seed = 1; seed <= 500; seed++) {
+      const p = makePlaceProblem(1, mulberry32(seed));
+      const s = p.sense!;
+      expect(senseMatches(p)).toBe(true);
+      expect(s.style).toBe('blocks');
+      expect(p.choices).toBeUndefined();
+      expect(s.n!).toBeGreaterThanOrEqual(10);
+      expect(s.n!).toBeLessThanOrEqual(99);
+      expect(s.answer).toBe(s.n);
+      if (s.n! % 10 === 0) tens++;
+    }
+    expect(tens / 500).toBeGreaterThanOrEqual(0.1);
+    expect(tens / 500).toBeLessThanOrEqual(0.3);
+  });
+
+  test('stage 2: worth, no zero digit, tens and ones asked', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 300; seed++) {
+      const p = makePlaceProblem(2, mulberry32(seed));
+      const s = p.sense!;
+      expect(senseMatches(p)).toBe(true);
+      expect(s.style).toBe('worth');
+      expect(String(s.n)).not.toContain('0');
+      seen.add(s.place!);
+    }
+    expect([...seen].sort()).toEqual(['ones', 'tens']);
+  });
+
+  test('stage 3: worth, 100..999, zero in about half, all places', () => {
+    const seen = new Set<string>();
+    let zeros = 0;
+    for (let seed = 1; seed <= 500; seed++) {
+      const p = makePlaceProblem(3, mulberry32(seed));
+      const s = p.sense!;
+      expect(senseMatches(p)).toBe(true);
+      expect(s.style).toBe('worth');
+      expect(s.n!).toBeGreaterThanOrEqual(100);
+      expect(s.n!).toBeLessThanOrEqual(999);
+      seen.add(s.place!);
+      const digit = Math.floor(s.n! / ({ hundreds: 100, tens: 10, ones: 1 } as const)[s.place!]) % 10;
+      if (digit === 0) expect(s.answer).toBe(0);
+      if (String(s.n).includes('0')) zeros++;
+    }
+    expect([...seen].sort()).toEqual(['hundreds', 'ones', 'tens']);
+    expect(zeros / 500).toBeGreaterThanOrEqual(0.35);
+    expect(zeros / 500).toBeLessThanOrEqual(0.65);
   });
 });
