@@ -9,9 +9,20 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
   ['ipad6-l', 1024, 768], ['ipad6-l-tabs', 1024, 665], ['ipad102-l-tabs', 1080, 707], ['ipad6-p-tabs', 768, 918],
 ];
 const STORAGE_KEY = 'math-practice-progress-v11';
+// Fixtures under the v11 key are read once and upgraded; the app saves (and never again writes v11) under the v12 key.
+const SAVE_KEY = 'math-practice-progress-v12';
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const TODAY = ymd(new Date()), YESTERDAY = ymd(new Date(Date.now() - 86_400_000));
 const ATTEMPT_CAP = 20;
+
+// The dev-only ?shapeShare=0, ?blockShare=0 and ?numberShare=0 keep every other flow on plain arithmetic (by default a third of add/sub problems are
+// blank shapes and a quarter base-ten blocks, and answerNow reads the top/bottom rows neither has); the shapes flow passes
+// ?shapeShare=1, the blocks flow ?blockShare=1 and the numbers flow ?numberShare=1 itself (number sense: 1/6 of all problems by default).
+const withShare = q => {
+  const p = new URLSearchParams(q.replace(/^\?/, ''));
+  for (const k of ['shapeShare', 'blockShare', 'numberShare']) if (!p.has(k)) p.set(k, '0');
+  return '?' + p.toString();
+};
 
 // OP=× (default) or OP=÷ picks the operation under test, at the levels that stress its picture.
 // The fixture saves a running unlock welcome for that op, so the first problem is always that op
@@ -130,7 +141,9 @@ const WORLD_ONLY = !!process.env.WORLD_ONLY;
 const SHAPES_ONLY = !!process.env.SHAPES_ONLY;
 // BLOCKS_ONLY=1 runs just the block-problems flow at the very end.
 const BLOCKS_ONLY = !!process.env.BLOCKS_ONLY;
-for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY ? [] : LEVELS) {
+// NUMBERS_ONLY=1 runs just the number-sense flow (the last one).
+const NUMBERS_ONLY = !!process.env.NUMBERS_ONLY;
+for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : LEVELS) {
   const progress = progressFor(level);
   for (const [name, w, h] of views) {
     for (const tip of [false, true]) {
@@ -158,7 +171,7 @@ for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS
           if (name.endsWith('notch')) await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
             const s = document.createElement('style'); s.textContent = '.app{padding-left:59px!important;padding-right:59px!important}'; document.head.append(s);
           }));
-          await page.goto(URL + '?shapeShare=0');
+          await page.goto(URL + withShare(''));
           await page.waitForSelector('[data-role="answer"]', { state: 'attached' });
           const op = await page.$eval('[data-role="op"]', e => e.textContent);
           if (op === OP) { gotMult = true; break; }
@@ -221,15 +234,7 @@ const roboFixtures = {
 const dayFixture = n => ({ ...progressFor(1), total: 12, day: { date: TODAY, right: 9, days: n - 1, lastDone: YESTERDAY, practised: n - 1 },
   world: { items: [], picksUsed: Math.ceil((n - 1) / 3), offer: null } });
 
-// The dev-only ?shapeShare=0 and ?blockShare=0 keep every other flow on plain arithmetic (by default a third of add/sub problems are
-// blank shapes and a quarter base-ten blocks, and answerNow reads the top/bottom rows neither has); the shapes flow passes
-// ?shapeShare=1 and the blocks flow ?blockShare=1 itself.
-const withShare = q => {
-  const p = new URLSearchParams(q.replace(/^\?/, ''));
-  for (const k of ['shapeShare', 'blockShare']) if (!p.has(k)) p.set(k, '0');
-  return '?' + p.toString();
-};
-async function open(name, w, h, progress, query = '', seed = 7919) {
+async function open(name, w, h, progress, query = '', seed = 7919, key = STORAGE_KEY) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 1000, reducedMotion: RM ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const errors = [];
@@ -238,7 +243,7 @@ async function open(name, w, h, progress, query = '', seed = 7919) {
     localStorage.setItem(key, JSON.stringify({ ...p, installTipShown: true }));
     let first = true; const real = Date.now;
     Date.now = () => (first ? (first = false, s) : real());
-  }, [progress, STORAGE_KEY, seed]);
+  }, [progress, key, seed]);
   await page.goto(URL + withShare(query));
   await page.waitForSelector('[data-role="answer"], [data-role="choice"]', { state: 'attached' }); // a block tap form has no answer row
   await page.waitForTimeout(300); // first ResizeObserver measure
@@ -292,7 +297,7 @@ const momentCheck = page => page.evaluate(() => {
   return issues;
 });
 
-for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY ? [] : views) {
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/robo-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -391,7 +396,7 @@ for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY ? [] : views
 // ---- Short lane: every celebration on the dev preview with a 56 px lane (the smallest momentSize gives), every
 // animation stepped through 5%..95%: slots, balls, goal and (in scenes that don't rotate them) robots' drawn bodies
 // stay inside the lane. The words are left out: their 3-line box is taller than a 56 px lane (a known, older issue).
-if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY) {
+if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY && !NUMBERS_ONLY) {
   const scenes = ['high-five', 'jump-together', 'pass', 'dance', 'tower', 'keepy-uppy', 'light-show', 'header', 'cartwheel',
     ...['walk', 'walk-friend', 'dribble', 'hop', 'stop-wave', 'ball-ride', 'cartwheel'].map(x => `stars-${x}`), 'conga-2', 'conga-10'];
   const ROTATING = ['cartwheel', 'dance', 'light-show', 'ball-ride', 'header'];
@@ -530,7 +535,7 @@ const smallRoboCheck = ([items, moment, rm]) => {
   return { out, stats: { hMax, raw: +raw.toFixed(1), door: +door.toFixed(1), floored, feetY: Math.round(feetY), covers: Math.max(0, ...covers) } };
 };
 
-for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/world-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -622,7 +627,7 @@ for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY ? [] : views.filter(([n]) 
     if (cheer[1] !== ground[1]) add('pick ok', [`placed ${cheer[1]}, not ${ground[1]}`]);
     if (cheer[2]) add('pick ok', ['dim zones still showing']);
     await shot(page, 'cheer');
-    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, STORAGE_KEY);
+    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVE_KEY);
     if (saved.items.length !== 4 || saved.items[3].kind !== ground[1] || saved.picksUsed !== 2 || saved.offer !== null) add('pick ok', [`saved ${JSON.stringify(saved)}`]);
     try { await page.waitForSelector('[data-role="pick"]', { state: 'detached', timeout: 5000 }); } catch { add('pick done', ['the pick did not close']); }
     await page.waitForTimeout(400);
@@ -721,7 +726,7 @@ const SCALE_MOMENTS = [
   ['conga', 99, '', 'conga', { right: 0, days: 3, practised: 3 }],
   ['day', 41, '', 'day', { right: 9, days: 2, practised: 2 }],
 ];
-for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
   const issues = new Set();
   const stats = [];
   for (const [wname, items] of Object.entries(SCALE_WORLDS)) {
@@ -803,7 +808,7 @@ const blankCheck = ([stage, op, tables]) => {
   return out;
 };
 const shapesSeen = {};
-for (const op of WORLD_ONLY || BLOCKS_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -984,7 +989,7 @@ const wrongCheck = value => {
 };
 const tapChoice = (page, v) => page.dispatchEvent(`[data-role="choice"][data-value="${v}"]`, 'pointerdown');
 
-for (const op of WORLD_ONLY || SHAPES_ONLY || process.env.ROBO_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || SHAPES_ONLY || NUMBERS_ONLY || process.env.ROBO_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -1097,6 +1102,285 @@ for (const op of WORLD_ONLY || SHAPES_ONLY || process.env.ROBO_ONLY ? [] : BLOCK
   const stat = xs => xs.length ? `${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)}px` : '-';
   console.log(`blocks-${tag0}${name}`.padEnd(24), ok ? 'ok' : 'FAIL', `choice unit ${stat(units)}, group unit ${stat(groupUnits)}`,
     ok ? '' : '\n    ' + list.slice(0, 16).join('\n    ') + (list.length > 16 ? `\n    …+${list.length - 16}` : ''));
+}
+
+// ---- Number sense (2026-12-13): skip-counting rows (A `next`, B `gap`, typed) and place value (E `blocks` typed, D `worth`
+// tapped), per view in WORLD_VIEWS. Fixture: progress v12 (its own key), no welcome, numbers.skip and numbers.place both at
+// stage 1, 2, 3 in turn (calibrating, so every problem is exactly that stage), ?numberShare=1&shapeShare=0&blockShare=0 (every
+// problem is number sense, half each kind). Seeds are opened until each style of the stage has NUMBER_SEEDS problems (default 6).
+// Per problem: fresh, hint 1, rotated and back (D: with its choices showing), hint 2, Pass; each state runs measure() plus
+// senseCheck (skip: five slots inside .problem-area on one line, contents inside their slots and not overlapping, digits >= 20px,
+// boxes >= 38px and inside the row; E: picture and boxes inside the stage; D: the number inside the stage with one .mark, three
+// buttons with equal tops side by side inside the controls, below Hint/Pass, >= 64px tall, pad hidden). Hints stop short (no
+// "The answer is", empty boxes, no ghosts, no green choice); D's hint 1 dims nothing and hint 2 dims exactly one wrong button.
+// The first D problem per stage is reopened (same seed, same problem) for a wrong tap (red, disabled) and the right tap (green).
+// Random rows almost never hold a four-digit number (only 1000 itself), so each view also renders the widest stage-3 rows
+// through the dev server's own senseProblemView (portrait and landscape) and checks them the same way.
+// Screenshots: OUT/numbers-<view>-s<stage>-<style>-<state>.png (first problem of each stage x style), numbers-<view>-wide-<i>[-rot].png.
+const NUMBER_SEEDS = +(process.env.NUMBER_SEEDS ?? 6);
+const SHOW = process.env.ALL ? Infinity : 20; // ALL=1 lists every issue
+const NUMBER_KEY = SAVE_KEY;
+const NUMBER_QUERY = '?numberShare=1&shapeShare=0&blockShare=0';
+const NUMBER_STYLES = { 1: ['next', 'blocks'], 2: ['next', 'gap', 'worth'], 3: ['next', 'gap', 'worth'] };
+const numberFixture = stage => {
+  const { version, ...rest } = progressFor(1);
+  const ladder = { level: stage, window: [], calibrationLeft: 10 };
+  return { ...rest, version: 12, unlocked: ['addition'], welcome: null, total: 41,
+    addition: { level: 4, window: [], calibrationLeft: 0 }, numbers: { skip: ladder, place: { ...ladder } } };
+};
+// The problem as the DOM shows it, and its answer (skip: from the step between two shown numbers; E: the group's n; D: the
+// marked digit times its place).
+const senseNow = page => page.evaluate(() => {
+  const p = document.querySelector('.sense-problem');
+  if (!p) return null;
+  const style = p.dataset.style;
+  if (p.dataset.kind === 'skip') {
+    const slots = [...p.querySelectorAll('.sense-slot')];
+    const vals = slots.map(s => s.querySelector('.sense-num') ? +s.textContent : null);
+    const blank = vals.indexOf(null);
+    const known = vals.map((v, i) => [i, v]).filter(([, v]) => v !== null);
+    const [[i0, v0], [i1, v1]] = known;
+    const step = (v1 - v0) / (i1 - i0);
+    return { style, kind: 'skip', key: vals.join(','), answer: v0 + step * (blank - i0), digits: Math.max(...vals.filter(v => v !== null).map(v => String(v).length), String(v0 + step * (blank - i0)).length) };
+  }
+  if (style === 'blocks') { const n = +p.querySelector('.block-group').dataset.n; return { style, kind: 'place', key: `b${n}`, answer: n, digits: 2 }; }
+  const VALUE = { hundreds: 100, tens: 10, ones: 1 };
+  const mark = p.querySelector('.digit.mark');
+  const n = p.querySelector('.sense-number').textContent;
+  return { style, kind: 'place', key: `w${n}${mark.dataset.place}`, answer: +mark.textContent * VALUE[mark.dataset.place], digits: n.length };
+});
+const senseCheck = ([style]) => {
+  const out = [];
+  const r = e => e.getBoundingClientRect();
+  const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+  const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const px = n => Math.round(n);
+  const prob = document.querySelector('.sense-problem');
+  if (!prob) return { out: ['not a sense problem'] };
+  if (prob.dataset.style !== style) out.push(`style ${prob.dataset.style} is not ${style}`);
+  const area = r(document.querySelector('.problem-area')), stage = r(document.querySelector('.stage'));
+  const held = (what, b) => {
+    if (!inside(b, area) || !inside(b, stage)) out.push(`${what} outside the stage (y ${px(b.top)}..${px(b.bottom)} in ${px(area.top)}..${px(area.bottom)}, x ${px(b.left)}..${px(b.right)} in ${px(area.left)}..${px(area.right)})`);
+    if (!inside(b, view)) out.push(`${what} off-screen`);
+  };
+  const boxes = (within, what) => {
+    const cells = [...document.querySelectorAll('[data-role="answer"] .cell')].map(r);
+    if (!cells.length) { out.push('no answer boxes'); return; }
+    if (cells.some(c => c.height < 38 || c.width < 20)) out.push(`a box is ${px(Math.min(...cells.map(c => c.width)))}x${px(Math.min(...cells.map(c => c.height)))}`);
+    if (cells.some(c => !inside(c, within))) out.push(`an answer box is outside the ${what}`);
+    for (const g of document.querySelectorAll('[data-role="ghosts"] .cell')) if (!inside(r(g), area)) { out.push('a ghost digit is outside the stage'); break; }
+  };
+  const pad = document.querySelector('.pad'), choicesEl = document.querySelector('[data-role="choices"]');
+  let font = null;
+  if (style === 'next' || style === 'gap') {
+    const row = prob.querySelector('.sense-row');
+    const rr = r(row);
+    held('the row', rr);
+    if (row.scrollWidth > row.clientWidth + 1) out.push(`the row is wider than its box ${row.scrollWidth}>${row.clientWidth}`);
+    const slots = [...row.children];
+    if (slots.length !== 5) out.push(`${slots.length} slots`);
+    const blanks = slots.map((s, i) => s.querySelector('[data-role="answer"]') ? i : -1).filter(i => i >= 0);
+    if (blanks.length !== 1) out.push(`${blanks.length} blanks`);
+    else if (style === 'next' ? blanks[0] !== 4 : !(blanks[0] >= 1 && blanks[0] <= 3)) out.push(`blank in slot ${blanks[0] + 1}`);
+    const contents = slots.map(s => s.firstElementChild).filter(Boolean);
+    const rects = contents.map(r);
+    for (const [i, s] of slots.entries()) {
+      if (s.scrollWidth > s.clientWidth + 1) out.push(`slot ${i + 1} overflows ${s.scrollWidth}>${s.clientWidth}`);
+      if (contents[i] && !inside(rects[i], r(s))) out.push(`slot ${i + 1}'s ${contents[i].className} spills out of it`);
+      held(`slot ${i + 1}`, rects[i]);
+    }
+    for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 1) out.push(`slot ${i + 1} overlaps slot ${i}`);
+    const mids = rects.map(b => (b.top + b.bottom) / 2);
+    if (Math.max(...mids) - Math.min(...mids) > Math.min(...rects.map(b => b.height)) / 2) out.push('the row is not on one line');
+    const num = row.querySelector('.sense-num');
+    font = num ? parseFloat(getComputedStyle(num).fontSize) : null;
+    if (font !== null && font < 20) out.push(`digits are ${font.toFixed(1)}px`);
+    boxes(rr, 'row');
+  } else if (style === 'blocks') {
+    const line = prob.querySelector('.sense-line');
+    const parts = [...line.children];
+    for (const e of parts) held(e.className, r(e));
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (hit(r(parts[i]), r(parts[j]))) out.push(`${parts[i].className} overlaps ${parts[j].className}`);
+    const g = prob.querySelector('.block-group'), b = g?.querySelector('.blocks');
+    if (!b) out.push('no block picture');
+    else {
+      if (!inside(r(b), r(g))) out.push('blocks spill out of their group');
+      const sq = b.querySelector('.block');
+      if (!sq || r(sq).width < 4) out.push(`a block is ${sq ? r(sq).width.toFixed(1) : 0}px wide`);
+      font = sq ? r(sq).width : null;
+    }
+    boxes(area, 'stage');
+  } else {
+    const number = prob.querySelector('.sense-number');
+    held('the number', r(number));
+    for (const e of prob.querySelector('.sense-line').children) held(e.className || 'text', r(e));
+    const marks = number.querySelectorAll('.mark').length;
+    if (marks !== 1) out.push(`${marks} marked digits`);
+    font = parseFloat(getComputedStyle(number).fontSize);
+    if (font < 24) out.push(`the number is ${font}px`);
+    if (pad.offsetParent !== null) out.push('the pad shows on a tap problem');
+    if (!choicesEl || choicesEl.offsetParent === null) out.push('no choices row');
+    const choices = [...document.querySelectorAll('[data-role="choice"]')];
+    if (choices.length !== 3) out.push(`${choices.length} choices`);
+    const ctl = r(document.querySelector('.controls')), act = r(document.querySelector('.actions'));
+    const rects = choices.map(r).sort((a, b) => a.left - b.left);
+    if (rects.length && Math.max(...rects.map(b => b.top)) - Math.min(...rects.map(b => b.top)) > 1) out.push('the choices are not side by side (tops differ)');
+    for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 1) out.push(`choice ${i} overlaps choice ${i - 1}`);
+    for (const [i, c] of choices.entries()) {
+      const b = r(c);
+      if (!inside(b, ctl)) out.push(`choice ${i} outside the controls`);
+      if (!inside(b, view)) out.push(`choice ${i} off-screen`);
+      if (b.top < act.bottom - 1 || hit(b, act)) out.push(`choice ${i} under the Hint/Pass row`);
+      if (b.width < 64 || b.height < 64) out.push(`choice ${i} is ${px(b.width)}x${px(b.height)}`);
+      if (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) out.push(`choice ${i} (${c.dataset.value}) overflows ${c.scrollWidth}x${c.scrollHeight}>${c.clientWidth}x${c.clientHeight}`);
+    }
+  }
+  if (style !== 'worth' && choicesEl && choicesEl.offsetParent !== null) out.push('choices show on a typed problem');
+  return { out, font };
+};
+// Hints stop short: nothing gives the answer away before Pass.
+const shortCheck = () => {
+  const out = [];
+  const bubble = document.querySelector('[data-role="bubble"]').textContent;
+  if (/answer is/i.test(bubble)) out.push(`a hint says "${bubble}"`);
+  const typed = document.querySelector('[data-role="answer"]')?.textContent.replace(/\s/g, '');
+  if (typed) out.push(`a hint filled the boxes with "${typed}"`);
+  if (document.querySelector('[data-role="ghosts"] .ghost')) out.push('a hint showed ghost digits');
+  if (document.querySelector('.choice.correct')) out.push('a hint showed the right button');
+  return out;
+};
+// The widest stage-3 rows (four digits; four answer boxes), drawn by the dev server's own view in the live layout.
+const WIDE_ROWS = [
+  [[960, 970, 980, 990, null], 1000, 'next'], [[600, 700, 800, 900, null], 1000, 'next'], [[1000, 900, 800, 700, null], 600, 'next'],
+  [[1000, null, 980, 970, 960], 990, 'gap'], [[960, 970, 980, null, 1000], 990, 'gap'], [[600, 700, 800, null, 1000], 900, 'gap'],
+];
+const renderWide = (page, [row, answer, style]) => page.evaluate(async ([row, answer, style]) => {
+  const { renderSenseProblem } = await import('/src/ui/senseProblemView.ts');
+  const { initialEntry } = await import('/src/core/entry.ts');
+  const problem = { op: '+', a: 0, b: 0, level: 0, sense: { kind: 'skip', style, stage: 3, answer, row, step: 10, dir: 1 } };
+  // A typed row: the pad shows and the choices row is empty and hidden, as the app does for one.
+  const choices = document.querySelector('[data-role="choices"]');
+  choices.replaceChildren(); choices.hidden = true; document.querySelector('.pad').hidden = false;
+  renderSenseProblem(document.querySelector('.sense-problem').parentElement, { problem, entry: initialEntry(), ghosts: {}, highlight: null, phase: 'answering' });
+  await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+}, [row, answer, style]);
+
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || process.env.ROBO_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+  const issues = new Set();
+  const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
+  const seen = {}, fonts = {};
+  let maxDigits = 0;
+  for (const stage of [1, 2, 3]) {
+    const styles = NUMBER_STYLES[stage];
+    const done = Object.fromEntries(styles.map(s => [s, 0]));
+    const keys = new Set();
+    seen[stage] = new Set();
+    for (let seed = 1; styles.some(s => done[s] < NUMBER_SEEDS); seed++) {
+      if (seed > NUMBER_SEEDS * styles.length * 8) { add(`s${stage}`, [`only ${JSON.stringify(done)} problems per style after ${seed - 1} seeds`]); break; }
+      const opened = () => open(name, w, h, numberFixture(stage), NUMBER_QUERY, seed * 7919, NUMBER_KEY);
+      let { ctx, page, errors } = await opened();
+      const now = await senseNow(page);
+      if (now) seen[stage].add(now.style);
+      if (!now || !styles.includes(now.style) || done[now.style] >= NUMBER_SEEDS || keys.has(now.key)) {
+        if (now && !styles.includes(now.style)) add(`s${stage}`, [`style ${now.style} drawn at stage ${stage}`]);
+        await ctx.close(); continue;
+      }
+      keys.add(now.key);
+      const style = now.style, first = done[style] === 0, n = ++done[style];
+      maxDigits = Math.max(maxDigits, now.digits);
+      const tagOf = s => `s${stage} ${style} #${n} ${now.key} ${s}`;
+      const shot = state => first ? page.screenshot({ path: `${OUT}/numbers-${name}-s${stage}-${style}-${state.replace(/ /g, '-')}.png` }) : null;
+      const snap = async (state, expect = expectFor(name)) => {
+        add(tagOf(state), (await page.evaluate(measure, [undefined, expect])).issues);
+        const res = await page.evaluate(senseCheck, [style]);
+        add(tagOf(state), res.out);
+        if (res.font) (fonts[style] ??= []).push(res.font);
+        await shot(state);
+      };
+      const dims = () => page.$$eval('.choice.dim', ds => ds.map(d => +d.dataset.value));
+      await snap('fresh');
+      for (let k = 1; k <= 2; k++) {
+        if (await page.$eval('[data-action="hint"]', b => b.disabled)) { add(tagOf(`hint${k}`), ['no hint available']); break; }
+        await page.dispatchEvent('[data-action="hint"]', 'pointerdown');
+        await page.waitForTimeout(400);
+        await snap(`hint${k}`);
+        add(tagOf(`hint${k}`), await page.evaluate(shortCheck));
+        if (style === 'worth') {
+          const d = await dims();
+          if (k === 1 && d.length) add(tagOf('hint1'), [`hint 1 dimmed ${d.join(',')}`]);
+          if (k === 2 && (d.length !== 1 || d[0] === now.answer)) add(tagOf('hint2'), [`hint 2 dimmed [${d.join(',')}] (answer ${now.answer})`]);
+        }
+        if (k === 1) {
+          await page.setViewportSize({ width: h, height: w });
+          await page.waitForTimeout(500);
+          await snap('rotated', null);
+          await page.setViewportSize({ width: w, height: h });
+          await page.waitForTimeout(500);
+          await snap('rotated back');
+        }
+      }
+      if (!(await page.$eval('[data-action="hint"]', b => b.disabled))) add(tagOf('hints'), ['a third hint is offered']);
+      await page.dispatchEvent('[data-action="pass"]', 'pointerdown');
+      await page.waitForTimeout(400);
+      for (let i = 0; i < 12 && !(await page.$('[data-action="next"]')); i++) await page.dispatchEvent('[data-role="bubble"]', 'pointerdown');
+      await page.waitForTimeout(300);
+      await snap('passed');
+      if (style !== 'worth') {
+        const ghosts = await page.$$eval('[data-role="ghosts"] .ghost', gs => gs.map(g => g.textContent).join(''));
+        if (ghosts !== String(now.answer)) add(tagOf('passed'), [`Pass showed "${ghosts}", not ${now.answer}`]);
+      }
+      add(tagOf('errors'), errors); await ctx.close();
+      if (first && style === 'worth') {
+        // The same seed again (same problem): a wrong tap is red and disabled, the right tap is green.
+        ({ ctx, page, errors } = await opened());
+        const again = await senseNow(page);
+        if (again?.key !== now.key) add(tagOf('taps'), [`reopened as ${again?.key}`]);
+        else {
+          const wrong = await page.$$eval('[data-role="choice"]', (cs, a) => cs.map(c => +c.dataset.value).filter(v => v !== a), now.answer);
+          await tapChoice(page, wrong[0]);
+          await page.waitForTimeout(450);
+          await snap('wrong');
+          add(tagOf('wrong'), await page.evaluate(wrongCheck, wrong[0]));
+          await tapChoice(page, now.answer);
+          await page.waitForTimeout(600); // after its 0.5 s bounce, before the next problem
+          await snap('right');
+          const right = await page.evaluate(a => {
+            const c = document.querySelector(`.choice[data-value="${a}"]`);
+            return c?.classList.contains('correct') ? getComputedStyle(c).borderTopColor : null;
+          }, now.answer);
+          if (right !== 'rgb(43, 182, 115)') add(tagOf('right'), [`the right tap is ${right ?? 'not marked'}, not green`]);
+        }
+        add(tagOf('errors'), errors); await ctx.close();
+      }
+    }
+  }
+  // The widest rows, both ways up.
+  {
+    const { ctx, page, errors } = await open(name, w, h, numberFixture(3), NUMBER_QUERY, 7919, NUMBER_KEY);
+    if (!(await page.$('.sense-problem'))) add('wide', ['no sense problem to draw over']);
+    else for (const [vw, vh, rot] of [[w, h, ''], [h, w, '-rot']]) {
+      if (rot) { await page.setViewportSize({ width: vw, height: vh }); await page.waitForTimeout(500); }
+      for (const [i, row] of WIDE_ROWS.entries()) {
+        await renderWide(page, row);
+        const tag = `wide ${row[0].map(v => v ?? '_').join(',')}${rot}`;
+        add(tag, (await page.evaluate(measure, [undefined, rot ? null : expectFor(name)])).issues);
+        const res = await page.evaluate(senseCheck, [row[2]]);
+        add(tag, res.out);
+        if (res.font) (fonts.wide ??= []).push(res.font);
+        await page.screenshot({ path: `${OUT}/numbers-${name}-wide-${i}${rot}.png` });
+      }
+    }
+    add('wide errors', errors); await ctx.close();
+  }
+  for (const st of [1, 2, 3]) for (const s of NUMBER_STYLES[st]) if (!seen[st].has(s)) issues.add(`style ${s} never drawn at stage ${st}; raise NUMBER_SEEDS [coverage]`);
+  const ok = issues.size === 0;
+  if (!ok) failures++;
+  const list = [...issues];
+  const stat = xs => xs?.length ? `${Math.min(...xs).toFixed(0)}..${Math.max(...xs).toFixed(0)}` : '-';
+  console.log(`numbers-${name}`.padEnd(24), ok ? 'ok' : 'FAIL', [1, 2, 3].map(s => `s${s}:${[...seen[s]].join('/')}`).join(' '),
+    `| max digits ${maxDigits} | px next ${stat(fonts.next)} gap ${stat(fonts.gap)} wide ${stat(fonts.wide)} worth ${stat(fonts.worth)} unit ${stat(fonts.blocks)}`,
+    ok ? '' : '\n    ' + list.slice(0, SHOW).join('\n    ') + (list.length > SHOW ? `\n    …+${list.length - SHOW}` : ''));
 }
 
 await browser.close();

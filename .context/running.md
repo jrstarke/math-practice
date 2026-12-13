@@ -85,6 +85,25 @@
      and out/blocks-<view>-cel-<from>-<to>.png. Runtime: measured 11.5 min for both ops, 4 views, BLOCK_SEEDS=6 (run it in the
      background; BLOCK_SEEDS=1 BLOCKS_OP=+ is a ~3 min smoke run). The views must keep three choices across: a choice's unit can drop to
      ~5.8px on ip15 (a 9-ten picture), 7-12px on the iPads.
+  11. Number sense (2026-12-13): `?numberShare=<0..1>` (dev only, src/main.ts, stripped from builds) sets the share of ALL problems that are
+     number sense (default 1/6, half skip-counting, half place value; drawn before the op). withShare adds `numberShare=0` to every other flow.
+     `NUMBERS_ONLY=1` runs just the numbers flow (last in the script; skipped by WORLD_ONLY/SHAPES_ONLY/BLOCKS_ONLY/ROBO_ONLY; a VIEWS override
+     limits it to listed names) on ipad102-p, ipad102-p-tab, ipad102-l-tab, ip15 with `?numberShare=1&shapeShare=0&blockShare=0`. Fixture:
+     progress v12 (key math-practice-progress-v12; open() takes the key as its 7th argument), welcome null, numbers.skip and numbers.place
+     both at stage 1, 2, 3 in turn (calibrating). Seeds are opened until each style of the stage (s1 next/blocks, s2-3 next/gap/worth) has
+     `NUMBER_SEEDS` problems (default 6; duplicates skipped). Per problem: fresh, hint 1, rotated and back, hint 2 (and no third hint), Pass;
+     each state runs measure() + senseCheck (skip: five slots, one blank in the style's place, contents inside their slots, on one line, not
+     overlapping, digits >= 20px, boxes >= 38x20 inside the row; E: line parts inside the stage, not overlapping, blocks drawn and inside the group;
+     D: number inside the stage with one .mark, three buttons equal tops, side by side, inside the controls, below Hint/Pass, >= 64px, pad
+     hidden) + shortCheck after each hint (no "answer is", empty boxes, no ghosts, no green). D: hint 1 dims nothing, hint 2 exactly one wrong;
+     the first D per stage is reopened (same seed) for a wrong tap (red, disabled) and the right tap (green). Pass on typed styles must ghost the
+     answer. Random rows almost never contain 1000, so each view also draws six widest stage-3 rows (four digits / four boxes) through the dev
+     server's own senseProblemView (`import('/src/ui/senseProblemView.ts')` in the page), portrait and landscape. The line prints styles seen
+     per stage, max digits, and font px (next/gap/wide/worth) and E's block unit; FAILs if a style was never drawn. `ALL=1` lists every issue.
+     Screenshots out/numbers-<view>-s<stage>-<style>-<state>.png (first problem per stage x style), out/numbers-<view>-wide-<i>[-rot].png.
+     Since v12 the app saves under math-practice-progress-v12 (SAVE_KEY in shots.mjs); the older flows' v11 fixtures are read once and upgraded,
+     so anything reading the save back must use SAVE_KEY (the world pick check did; fixed 2026-12-13).
+     Runtime: measured 11.5 min (694 s) for the four views at NUMBER_SEEDS=6 (run it in the background); `NUMBER_SEEDS=1` with two views is a ~70 s smoke run.
   - Robo poses/moments preview (dev only, not built): /robo-preview.html and /robo-preview.html?moment=walk|walk-friend|<level-up style>|stars-<20-star style>|conga-2|conga-5|conga-10|kick|day-1|day-3|day-7|day-12|welcome|peek|surprise|wrong|right|up (&size=68 for a short lane)
   - Gotchas: $PUBLISH_PORT may already be taken by another process — then Vite picks the next port (check dev.log) and the
     URL must match. Vite's file watcher can miss edits on the /workspace mount: if a run looks like old code,
