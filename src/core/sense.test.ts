@@ -1,4 +1,6 @@
-import { senseMatches } from './sense';
+import { makeSkipProblem, senseMatches } from './sense';
+import { matchesLevel } from './levels';
+import { mulberry32 } from './rng';
 import type { Problem, Sense } from './types';
 
 const mk = (s: Partial<Sense>, extra: Partial<Problem> = {}): Problem => ({
@@ -57,3 +59,69 @@ test('worth stage 3 hundreds', () =>
   expect(senseMatches(worth({ stage: 3, n: 523, place: 'hundreds', answer: 500 }, [5, 500, 50]))).toBe(true));
 test('plain problem with sense extras fails', () => expect(senseMatches(place({}, { level: 1 }))).toBe(false));
 test('shape set fails', () => expect(senseMatches(place({}, { shape: 'missing-b' }))).toBe(false));
+
+describe('makeSkipProblem', () => {
+  const gen = (stage: number) => Array.from({ length: 400 }, (_, i) => makeSkipProblem(stage, mulberry32(i + 1)));
+  const terms = (p: Problem) => {
+    const s = p.sense!;
+    const first = (s.row!.find(v => v !== null) as number) - s.dir! * s.step! * s.row!.findIndex(v => v !== null);
+    return [0, 1, 2, 3, 4].map(i => first + s.dir! * s.step! * i);
+  };
+
+  test.each([1, 2, 3])('stage %i: valid, progression, answer, non-negative', stage => {
+    for (const p of gen(stage)) {
+      expect(senseMatches(p)).toBe(true);
+      expect(matchesLevel(p)).toBe(true);
+      const s = p.sense!;
+      expect(s.kind).toBe('skip');
+      expect(s.stage).toBe(stage);
+      const t = terms(p);
+      expect(s.answer).toBe(t[s.row!.indexOf(null)]);
+      t.forEach((v, i) => { if (i > 0) expect(v - t[i - 1]).toBe(s.dir! * s.step!); });
+      expect(Math.min(...t)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test('stage 1', () => {
+    for (const p of gen(1)) {
+      const s = p.sense!;
+      expect(s.style).toBe('next');
+      expect([5, 10]).toContain(s.step);
+      expect(s.row![0]! % s.step!).toBe(0);
+    }
+  });
+
+  test('stage 2', () => {
+    const ps = gen(2);
+    expect(new Set(ps.map(p => p.sense!.step))).toEqual(new Set([2, 5, 10]));
+    expect(new Set(ps.map(p => p.sense!.style))).toEqual(new Set(['next', 'gap']));
+    for (const p of ps) {
+      expect(p.sense!.dir).toBe(1);
+      expect(Math.max(...terms(p))).toBeLessThanOrEqual(100);
+    }
+  });
+
+  test('stage 3', () => {
+    const ps = gen(3);
+    const has = (f: (p: Problem) => boolean) => ps.some(f);
+    for (const st of [2, 5, 10]) {
+      expect(has(p => p.sense!.dir === -1 && p.sense!.step === st && Math.max(...terms(p)) <= 100)).toBe(true);
+    }
+    for (const st of [10, 100]) for (const d of [1, -1]) {
+      expect(has(p => p.sense!.step === st && p.sense!.dir === d)).toBe(true);
+    }
+    expect(has(p => p.sense!.step === 100 && Math.max(...terms(p)) > 100)).toBe(true);
+    expect(has(p => p.sense!.step === 10 && Math.max(...terms(p)) > 100)).toBe(true);
+    expect(new Set(ps.map(p => p.sense!.style))).toEqual(new Set(['next', 'gap']));
+  });
+
+  test('gap blanks are at 1, 2 and 3', () => {
+    const blanks = new Set(gen(3).concat(gen(2)).filter(p => p.sense!.style === 'gap').map(p => p.sense!.row!.indexOf(null)));
+    expect(blanks).toEqual(new Set([1, 2, 3]));
+  });
+
+  test('stage outside 1..3 throws', () => {
+    expect(() => makeSkipProblem(4, mulberry32(1))).toThrow();
+    expect(() => makeSkipProblem(0, mulberry32(1))).toThrow();
+  });
+});

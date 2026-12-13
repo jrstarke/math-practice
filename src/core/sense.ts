@@ -1,3 +1,4 @@
+import { randInt, type Rng } from './rng';
 import type { DigitPlace, Problem, SenseStyle } from './types';
 
 /** Time within which a first-try answer counts as "quick", per sense style. */
@@ -74,4 +75,33 @@ export function senseMatches(p: Problem): boolean {
   if (s.kind === 'skip') return skipMatches(p);
   if (s.kind === 'place') return placeMatches(p);
   return false;
+}
+
+/**
+ * Build a skip-counting problem. The rng is drawn in this fixed order:
+ * 1. stage 3 only: the variant, 'down' or 'tens' (50/50);
+ * 2. the step, from the stage/variant's set;
+ * 3. stage 3 'tens' only: the direction (50/50; otherwise implied);
+ * 4. the first term, uniform over those that keep all five terms in range (stage 1: multiples of the step);
+ * 5. stages 2 and 3: the style, 'next' or 'gap' (50/50; stage 1 is always 'next', no draw);
+ * 6. 'gap' only: the blank index, uniform in {1, 2, 3}.
+ */
+export function makeSkipProblem(stage: number, rng: Rng): Problem {
+  if (!Number.isInteger(stage) || stage < 1 || stage > 3) throw new Error(`No skip problem for stage ${stage}`);
+  let tens = false;
+  if (stage === 3) tens = rng() < 0.5;
+  const steps = stage === 1 ? [5, 10] : stage === 2 ? [2, 5, 10] : tens ? [10, 100] : [2, 5, 10];
+  const step = steps[Math.floor(rng() * steps.length)];
+  let dir: 1 | -1 = stage === 3 && !tens ? -1 : 1;
+  if (stage === 3 && tens) dir = rng() < 0.5 ? 1 : -1;
+  const limit = tens ? 1000 : 100;
+  const span = limit - 4 * step;
+  const k = stage === 1 ? step : 1;
+  const low = randInt(rng, 0, Math.floor(span / k)) * k;
+  const first = dir === 1 ? low : low + 4 * step;
+  const style: SenseStyle = stage === 1 || rng() < 0.5 ? 'next' : 'gap';
+  const blank = style === 'next' ? 4 : randInt(rng, 1, 3);
+  const full = [0, 1, 2, 3, 4].map(i => first + dir * step * i);
+  const row = full.map((v, i) => (i === blank ? null : v));
+  return { op: '+', a: 0, b: 0, level: 0, sense: { kind: 'skip', style, stage, answer: full[blank], row, step, dir } };
 }
