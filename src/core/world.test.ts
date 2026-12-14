@@ -1,5 +1,5 @@
 import { mulberry32 } from './rng';
-import { AREA_H, AREA_W, CHEER_LINES, HORIZON_Y, KINDS, PLACE_PROMPT, depthScale, ROBO_WORLD_H, HOUSE_DOOR_H, robotUnits, initialWorld, pickCheer, pickPrompt, snapPlacement, zoneOf, isValidWorld, repairWorld, makeOffer, picksOwed, placeItem, type WorldState } from './world';
+import { AREA_H, AREA_W, CHEER_LINES, HORIZON_Y, KINDS, PLACE_PROMPT, depthScale, ROBO_WORLD_H, HOUSE_DOOR_H, robotUnits, initialWorld, pickCheer, pickPrompt, snapPlacement, zoneOf, isValidWorld, repairWorld, makeOffer, picksOwed, placeItem, FRIENDS, FRIEND_NAMES, FRIEND_HALF_W, MOVE_IN_PROMPT, vacantHouses, homelessFriends, nextMoveIn, moveIn, friendSpot, welcomeHome, type WorldItem, type WorldState } from './world';
 
 const empty = initialWorld();
 
@@ -127,4 +127,70 @@ test('Robo is smaller than a house door at every depth', () => {
   expect(robotUnits(HORIZON_Y)).toBeCloseTo(24 * 0.4);
   expect(robotUnits(AREA_H)).toBeCloseTo(24 * depthScale(AREA_H));
   for (const y of [110, 200, 300, 360]) expect(robotUnits(y)).toBeLessThan(HOUSE_DOOR_H * depthScale(y));
+});
+
+describe('friends', () => {
+  const house = (x: number, y: number, friend?: WorldItem['friend']): WorldItem => ({ kind: 'house', area: 0, x, y, ...(friend ? { friend } : {}) });
+  const tree: WorldItem = { kind: 'tree', area: 0, x: 50, y: 200 };
+  const world = (items: WorldItem[]): WorldState => ({ items, picksUsed: items.length, offer: null });
+
+  test('names', () => {
+    expect(FRIENDS).toEqual(['beep', 'boom', 'room']);
+    expect(FRIEND_NAMES).toEqual({ beep: 'Beep', boom: 'Boom', room: 'Room' });
+    expect(MOVE_IN_PROMPT).toBe('Who should move in?');
+    expect(welcomeHome('beep')).toBe('Welcome home, Beep!');
+  });
+
+  test('vacantHouses lists houses without a friend, oldest first', () => {
+    expect(vacantHouses([house(10, 200, 'beep'), tree, house(20, 210), house(30, 220)])).toEqual([2, 3]);
+  });
+
+  test('homelessFriends', () => {
+    expect(homelessFriends([house(10, 200, 'beep'), house(20, 210)])).toEqual(['boom', 'room']);
+    expect(homelessFriends([])).toEqual(['beep', 'boom', 'room']);
+  });
+
+  test('nextMoveIn', () => {
+    expect(nextMoveIn(world([tree]))).toBeNull();
+    expect(nextMoveIn(world([house(1, 200, 'beep'), house(2, 200, 'boom'), house(3, 200, 'room'), house(4, 200)]))).toBeNull();
+    expect(nextMoveIn(world([house(1, 200, 'beep'), tree, house(2, 200), house(3, 200)]))).toEqual({ house: 2, friends: ['boom', 'room'] });
+  });
+
+  test('moveIn sets the friend on that house only', () => {
+    const w = world([house(1, 200), house(2, 200)]);
+    const n = moveIn(w, 1, 'boom');
+    expect(n.items[1].friend).toBe('boom');
+    expect(n.items[0].friend).toBeUndefined();
+    expect(w.items[1].friend).toBeUndefined();
+  });
+
+  test('moveIn ignores bad requests', () => {
+    const w = world([tree, house(1, 200, 'beep'), house(2, 200)]);
+    expect(moveIn(w, 0, 'boom')).toBe(w);
+    expect(moveIn(w, 1, 'boom')).toBe(w);
+    expect(moveIn(w, 2, 'beep')).toBe(w);
+    expect(moveIn(w, 9, 'boom')).toBe(w);
+  });
+
+  test('friendSpot: right in the middle, left near the right edge, always inside the area', () => {
+    const mid = house(100, 200);
+    expect(friendSpot(mid).x).toBeGreaterThan(mid.x);
+    expect(friendSpot(mid).y).toBe(203);
+    const edge = house(250, 200);
+    expect(friendSpot(edge).x).toBeLessThan(edge.x);
+    for (const x of [12, 258]) for (const y of [102, 200, 360]) {
+      const h = house(x, y), s = friendSpot(h), r = FRIEND_HALF_W * depthScale(y);
+      expect(s.y).toBe(y + 3);
+      expect(s.x - r).toBeGreaterThanOrEqual(0);
+      expect(s.x + r).toBeLessThanOrEqual(AREA_W);
+    }
+  });
+
+  test('validation', () => {
+    expect(isValidWorld(world([house(1, 200), tree]))).toBe(true);
+    expect(isValidWorld(world([house(1, 200, 'beep'), house(2, 200, 'room')]))).toBe(true);
+    expect(isValidWorld(world([{ ...house(1, 200), friend: 'zed' } as unknown as WorldItem]))).toBe(false);
+    expect(isValidWorld(world([{ ...tree, friend: 'beep' }]))).toBe(false);
+    expect(isValidWorld(world([house(1, 200, 'beep'), house(2, 200, 'beep')]))).toBe(false);
+  });
 });
