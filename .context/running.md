@@ -104,6 +104,27 @@
      Since v12 the app saves under math-practice-progress-v12 (SAVE_KEY in shots.mjs); the older flows' v11 fixtures are read once and upgraded,
      so anything reading the save back must use SAVE_KEY (the world pick check did; fixed 2026-12-13).
      Runtime: measured 11.5 min (694 s) for the four views at NUMBER_SEEDS=6 (run it in the background); `NUMBER_SEEDS=1` with two views is a ~70 s smoke run.
+  12. Friends move in (2026-12-14): `FRIENDS_ONLY=1` runs just the friends flow (the very last one; skipped by ROBO_ONLY/WORLD_ONLY/SHAPES_ONLY/
+     BLOCKS_ONLY/NUMBERS_ONLY, and FRIENDS_ONLY skips all the others; a VIEWS override limits it to listed names) on ipad102-p, ipad102-p-tab,
+     ipad102-l-tab, ip15. Fixtures are progress v12 (SAVE_KEY; open() 7th arg), day 3 practised, picksUsed 1 (no pick owed), so only a
+     move-in is owed. a) Move-in (MOVEIN_ITEMS: two vacant houses + a tree): the first right answer opens `[data-role="movein"]`; moveInCheck:
+     frame, 3 friend buttons and OK inside the viewport, >= 44px, take their own tap, below the frame, no page scroll, real Robo hidden,
+     "Who should move in?", 4 pick-dims none over the house (drawn x +-30, y -64..0 x depthScale) and the pick-zone holds it; OK disabled
+     until a friend; the pad is inert under it; choose Boom, rotate and back (fits, choice kept), OK -> "Welcome home, Boom!", dims gone,
+     save has boom on house 0; a second OK changes nothing; after the cheer the prompt returns for house 2 with Beep/Room (Boom not
+     offered), OK saves it, prompt closes, measure() passes, the pad works, the blurred world has no friend. b) Waving (FRIEND_ITEMS: Beep
+     at a far-left house x 14, Boom at a far-right house x 258, Room at x 140 y 320): a 20-star walk (?roboRng=0), a conga (total 99),
+     a day celebration. The friends live inside the scene <img> (an SVG data URI), not the DOM: friendBoxes decodes the sharp picture's
+     src, reads each `[data-friend] > svg` x/y/width/height and maps it through the viewBox. Asserts 3 friends, each inside the viewport and
+     shorter than a door at its depth (28 x depthScale), Robo's .robo-slot boxes overlap none (at 40% and 70% of the scene's own animation
+     length AND every ~250 ms of the whole scene; overlaps print as `room 16x13 feet+25` = w x h px, Robo's feet px nearer), the sharp
+     picture waves (@keyframes) or under RM=1 doesn't, the blurred picture has no data-friend, answer -> math back < 8 s, conga scene
+     < 6.4 s. Each view prints one line per celebration (scene ms, total ms, friend height/door px). `RM=1 FRIENDS_ONLY=1` also asserts
+     nothing animates in the prompt. Screenshots out/friends-<view>-movein[-chosen|-rotated|-cheer|-2].png and
+     out/friends-<view>-cel-<stars|conga|day>[-40|-70].png (-rm suffix under RM). Runtime ~3 min for four views.
+     The older world/scale fixtures now house friends (WORLD_ITEMS' house: beep; scale bottom-house: beep; crowded: beep/boom/room), else a
+     vacant house owes a move-in on the first right answer and the celebrations never play; the pick flow lets a friend move in when the
+     pick placed a house.
   - Robo poses/moments preview (dev only, not built): /robo-preview.html and /robo-preview.html?moment=walk|walk-friend|<level-up style>|stars-<20-star style>|conga-2|conga-5|conga-10|kick|day-1|day-3|day-7|day-12|welcome|peek|surprise|wrong|right|up (&size=68 for a short lane)
   - Gotchas: $PUBLISH_PORT may already be taken by another process — then Vite picks the next port (check dev.log) and the
     URL must match. Vite's file watcher can miss edits on the /workspace mount: if a run looks like old code,

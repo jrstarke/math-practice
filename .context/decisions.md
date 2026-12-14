@@ -100,3 +100,17 @@
   - **Placeholder op:** a sense problem is `{ op: '+', a: 0, b: 0, level: 0, sense }`; `op`/`a`/`b`/`level` are placeholders that no code may read for it (every site routes on `p.sense` first). Chosen over making `op` optional, which would have touched every op switch.
   - **D hint order: text, then one dim** ("The 4 is in the tens place..." then "It is not 400." dims one wrong button); no dim after a wrong tap (a dim already shown stays); only Pass shows the answer.
   - Layout (Task 9): the skip row's font is the cell size shrunk so the row's width in em (`--units`, from its digits and boxes, set by senseProblemView) fits .problem-area, like .blank-line; slots are content-wide (not equal columns), 0.5em apart; answer boxes keep a 38px-tall / 22px-wide floor (a phone's 1000-row drops the font to ~25px). D keeps "In 445," together so a wrapped line never starts with the comma; its digits sit tight so 445 reads as one number.
+- 2026-12-14: Friends move in (branch feat/friends-move-in; spec docs/superpowers/specs/2026-12-14-friends-move-in-design.md):
+  - **A friend lives on the house item** (`WorldItem.friend?`, only on a house, each name once); vacant house, homeless friend and "a move-in
+    is owed" are derived from the saved items. No new state, no progress version bump (stays v12): old saves load untouched and get
+    their move-ins on the next right answer.
+  - **The move-in rides the pick machinery** in app.ts (pickOwed also covers nextMoveIn; owed / held back behind a celebration / never under a
+    Hint or after a Pass; a pick owed together with a move-in comes first; a just-placed house gets its prompt right after the pick's cheer).
+    The prompt is the pick's overlay again (shared world stage), dimmed to one house.
+  - **Friends are drawn inside the scene SVG** (sorted by depth for free), standing; they wave only in the sharp picture during a world
+    celebration; never in the blurred world behind the math; Reduce Motion: still.
+  - **The front picture (nearer-than-Robo redraw) does NOT include friends**, so Robo is drawn over any friend whose box he shares. Hence
+    (fixed 2026-12-14 after the layout check caught Robo's head over Room's legs on all four views): chooseLaneY and chooseSpot reject any
+    depth where Robo's box (y - robotUnits(y)..y) shares a height with a friend's (+1 unit), because the conga and the 20-star walk cross
+    the whole screen at that depth. Worlds with no friends keep the same lane/spot (pinned by a test). If no clear depth exists (friends
+    spread over every band), the least-bad one is used and he may still cross one.

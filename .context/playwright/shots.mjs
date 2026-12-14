@@ -143,7 +143,9 @@ const SHAPES_ONLY = !!process.env.SHAPES_ONLY;
 const BLOCKS_ONLY = !!process.env.BLOCKS_ONLY;
 // NUMBERS_ONLY=1 runs just the number-sense flow (the last one).
 const NUMBERS_ONLY = !!process.env.NUMBERS_ONLY;
-for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : LEVELS) {
+// FRIENDS_ONLY=1 runs just the friends flow (the very last one).
+const FRIENDS_ONLY = !!process.env.FRIENDS_ONLY;
+for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : LEVELS) {
   const progress = progressFor(level);
   for (const [name, w, h] of views) {
     for (const tip of [false, true]) {
@@ -297,7 +299,7 @@ const momentCheck = page => page.evaluate(() => {
   return issues;
 });
 
-for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views) {
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : views) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/robo-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -396,7 +398,7 @@ for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_O
 // ---- Short lane: every celebration on the dev preview with a 56 px lane (the smallest momentSize gives), every
 // animation stepped through 5%..95%: slots, balls, goal and (in scenes that don't rotate them) robots' drawn bodies
 // stay inside the lane. The words are left out: their 3-line box is taller than a 56 px lane (a known, older issue).
-if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY && !NUMBERS_ONLY) {
+if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY && !NUMBERS_ONLY && !FRIENDS_ONLY) {
   const scenes = ['high-five', 'jump-together', 'pass', 'dance', 'tower', 'keepy-uppy', 'light-show', 'header', 'cartwheel',
     ...['walk', 'walk-friend', 'dribble', 'hop', 'stop-wave', 'ball-ride', 'cartwheel'].map(x => `stars-${x}`), 'conga-2', 'conga-10'];
   const ROTATING = ['cartwheel', 'dance', 'light-show', 'ball-ride', 'header'];
@@ -438,7 +440,7 @@ if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY && !NUMBERS_ONLY) {
 //    works. Screenshots: OUT/world-<view>-<state>.png.
 const WORLD_VIEWS = ['ipad102-p', 'ipad102-p-tab', 'ipad102-l-tab', 'ip15'];
 const WORLD_ITEMS = [
-  { kind: 'mountain', area: 0, x: 190, y: 90 }, { kind: 'tree', area: 0, x: 60, y: 170 }, { kind: 'house', area: 0, x: 200, y: 230 },
+  { kind: 'mountain', area: 0, x: 190, y: 90 }, { kind: 'tree', area: 0, x: 60, y: 170 }, { kind: 'house', area: 0, x: 200, y: 230, friend: 'beep' },
   { kind: 'lake', area: 0, x: 120, y: 300 }, { kind: 'bush', area: 0, x: 40, y: 330 },
 ];
 const worldFixture = items => ({ ...progressFor(1), total: 41,
@@ -535,7 +537,7 @@ const smallRoboCheck = ([items, moment, rm]) => {
   return { out, stats: { hMax, raw: +raw.toFixed(1), door: +door.toFixed(1), floored, feetY: Math.round(feetY), covers: Math.max(0, ...covers) } };
 };
 
-for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/world-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -630,6 +632,15 @@ for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : vie
     const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVE_KEY);
     if (saved.items.length !== 4 || saved.items[3].kind !== ground[1] || saved.picksUsed !== 2 || saved.offer !== null) add('pick ok', [`saved ${JSON.stringify(saved)}`]);
     try { await page.waitForSelector('[data-role="pick"]', { state: 'detached', timeout: 5000 }); } catch { add('pick done', ['the pick did not close']); }
+    // A house just placed gets its move-in at once (2026-12-14; beep already lives in WORLD_ITEMS' house): let a friend move in.
+    if (ground[1] === 'house') {
+      try {
+        await page.waitForSelector('[data-role="movein-friend"]', { timeout: 2000 });
+        await tapEl(page, '[data-role="movein-friend"] >> nth=0');
+        await tapEl(page, '[data-role="movein-ok"]');
+        await page.waitForSelector('[data-role="movein"]', { state: 'detached', timeout: 5000 });
+      } catch (e) { add('pick done', [`no move-in after placing a house (${e.message.split('\n')[0]})`]); }
+    }
     await page.waitForTimeout(400);
     add('pick done', (await page.evaluate(measure, [undefined, expectFor(name)])).issues);
     await shot(page, 'after');
@@ -713,10 +724,11 @@ for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : vie
 const SCALE_VIEWS = ['ipad102-p', 'ipad102-l-tab', 'ip15-land'];
 const SCALE_WORLDS = {
   'one-tree': [{ kind: 'tree', area: 0, x: 60, y: 170 }],
-  'bottom-house': [{ kind: 'house', area: 0, x: 135, y: 355 }, { kind: 'mountain', area: 0, x: 190, y: 90 }],
+  'bottom-house': [{ kind: 'house', area: 0, x: 135, y: 355, friend: 'beep' }, { kind: 'mountain', area: 0, x: 190, y: 90 }],
   crowded: [
     { kind: 'mountain', area: 0, x: 80, y: 90 }, { kind: 'mountain', area: 0, x: 200, y: 90 },
-    { kind: 'house', area: 0, x: 60, y: 200 }, { kind: 'house', area: 0, x: 200, y: 250 }, { kind: 'house', area: 0, x: 120, y: 330 },
+    { kind: 'house', area: 0, x: 60, y: 200, friend: 'beep' }, { kind: 'house', area: 0, x: 200, y: 250, friend: 'boom' },
+    { kind: 'house', area: 0, x: 120, y: 330, friend: 'room' },
     { kind: 'tree', area: 0, x: 30, y: 280 }, { kind: 'tree', area: 0, x: 240, y: 330 }, { kind: 'tree', area: 0, x: 170, y: 190 },
     { kind: 'bush', area: 0, x: 60, y: 340 }, { kind: 'bush', area: 0, x: 220, y: 200 }, { kind: 'lake', area: 0, x: 120, y: 280 },
   ],
@@ -726,7 +738,7 @@ const SCALE_MOMENTS = [
   ['conga', 99, '', 'conga', { right: 0, days: 3, practised: 3 }],
   ['day', 41, '', 'day', { right: 9, days: 2, practised: 2 }],
 ];
-for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
   const issues = new Set();
   const stats = [];
   for (const [wname, items] of Object.entries(SCALE_WORLDS)) {
@@ -808,7 +820,7 @@ const blankCheck = ([stage, op, tables]) => {
   return out;
 };
 const shapesSeen = {};
-for (const op of WORLD_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -989,7 +1001,7 @@ const wrongCheck = value => {
 };
 const tapChoice = (page, v) => page.dispatchEvent(`[data-role="choice"][data-value="${v}"]`, 'pointerdown');
 
-for (const op of WORLD_ONLY || SHAPES_ONLY || NUMBERS_ONLY || process.env.ROBO_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || SHAPES_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || process.env.ROBO_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -1266,7 +1278,7 @@ const renderWide = (page, [row, answer, style]) => page.evaluate(async ([row, an
   await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
 }, [row, answer, style]);
 
-for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || process.env.ROBO_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || FRIENDS_ONLY || process.env.ROBO_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const seen = {}, fonts = {};
@@ -1381,6 +1393,243 @@ for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || process.e
   console.log(`numbers-${name}`.padEnd(24), ok ? 'ok' : 'FAIL', [1, 2, 3].map(s => `s${s}:${[...seen[s]].join('/')}`).join(' '),
     `| max digits ${maxDigits} | px next ${stat(fonts.next)} gap ${stat(fonts.gap)} wide ${stat(fonts.wide)} worth ${stat(fonts.worth)} unit ${stat(fonts.blocks)}`,
     ok ? '' : '\n    ' + list.slice(0, SHOW).join('\n    ') + (list.length > SHOW ? `\n    …+${list.length - SHOW}` : ''));
+}
+
+// ---- Friends move in (2026-12-14), per view in WORLD_VIEWS. Fixtures are progress v12 (SAVE_KEY), day 3 practised with its
+// pick spent (picksUsed 1), so the only thing owed is a move-in.
+// 1. Move-in: two houses, nobody in them. The first right answer opens the prompt (data-role="movein"): three friend buttons
+//    >= 44px inside the viewport and taking their own tap, OK disabled, no pick-dim over the first house (the pick-zone holds
+//    it); a friend, rotate and back (still fits, choice kept), OK -> that friend saved on the first house; after the cheer the
+//    prompt comes back for the second house with the two left. Screenshots out/friends-<view>-movein[-chosen|-rotated|-cheer|-2].png.
+// 2. Waving: three housed friends (houses at the far left and far right of the area too) in a 20-star walk, a conga (total 99)
+//    and a day celebration. The friends are drawn inside the scene picture (an <img> of an SVG), so their boxes are read off the
+//    picture's own SVG (decoded from its src) and mapped through its viewBox: each inside the viewport, shorter than a door at
+//    its depth, Robo's slots overlapping none (at ~40% and ~70% of the scene, and every ~250 ms in between and after), the sharp
+//    picture waves (keyframes) unless RM=1 (then still), the blurred picture has no data-friend; the whole thing (answer to the
+//    math back) under 8 s, the conga scene under 6.4 s. Screenshots out/friends-<view>-cel-<stars|conga|day>[-rm].png.
+const FRIENDS_V12 = { ...progressFor(1), version: 12,
+  numbers: { skip: { level: 1, window: [], calibrationLeft: 10 }, place: { level: 1, window: [], calibrationLeft: 10 } } };
+const friendsFixture = (items, day = { right: 0, days: 3, practised: 3 }, total = 41) => ({ ...FRIENDS_V12, total,
+  day: { date: TODAY, lastDone: YESTERDAY, ...day }, world: { items, picksUsed: 1, offer: null } });
+const MOVEIN_ITEMS = [
+  { kind: 'house', area: 0, x: 90, y: 230 }, { kind: 'tree', area: 0, x: 200, y: 180 }, { kind: 'house', area: 0, x: 190, y: 300 },
+];
+const FRIEND_ITEMS = [
+  { kind: 'mountain', area: 0, x: 190, y: 90 }, { kind: 'house', area: 0, x: 14, y: 220, friend: 'beep' },
+  { kind: 'house', area: 0, x: 258, y: 250, friend: 'boom' }, { kind: 'house', area: 0, x: 140, y: 320, friend: 'room' },
+  { kind: 'tree', area: 0, x: 90, y: 170 },
+];
+// In the page: the prompt fits, its buttons are finger-sized and take their own tap, the house is bright.
+const moveInCheck = ([n, item]) => {
+  const out = [];
+  const root = document.querySelector('[data-role="movein"]');
+  if (!root) return ['no move-in prompt'];
+  const inside = (t, b) => { if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(`${t} off-screen`); };
+  const frame = document.querySelector('[data-role="movein"] [data-role="pick-frame"]').getBoundingClientRect();
+  inside('frame', frame);
+  const btns = [...root.querySelectorAll('[data-role="movein-friend"]')];
+  if (btns.length !== n) out.push(`${btns.length} friend buttons, not ${n}`);
+  for (const b of [...btns, root.querySelector('[data-role="movein-ok"]')]) {
+    const t = b.dataset.friend ?? 'OK', r = b.getBoundingClientRect();
+    inside(t, r);
+    if (r.width < 44 || r.height < 44) out.push(`${t} ${Math.round(r.width)}x${Math.round(r.height)} < 44`);
+    if (r.top < frame.bottom - 1) out.push(`${t} over the frame`);
+    if (!b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push(`a tap on ${t} does not reach it`);
+  }
+  const de = document.documentElement;
+  if (de.scrollHeight > innerHeight + 1 || de.scrollWidth > innerWidth + 1) out.push('page scrolls');
+  const robo = document.querySelector('[data-role="robo"]');
+  if (robo && !robo.hidden && getComputedStyle(robo).visibility !== 'hidden') out.push('the real Robo shows under the prompt');
+  const words = root.querySelector('[data-role="movein-words"]')?.textContent;
+  if (words !== 'Who should move in?') out.push(`Robo says "${words}"`);
+  // The house (drawn x -30..30, y -64..0 at its depth scale) is not under any dim, and the bright zone holds it.
+  const k = frame.width / 270, s = 0.4 + 0.75 * (item.y - 90) / 270;
+  const house = { left: frame.left + (item.x - 30 * s) * k, right: frame.left + (item.x + 30 * s) * k,
+    top: frame.top + (item.y - 64 * s) * k, bottom: frame.top + item.y * k };
+  const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const dims = [...root.querySelectorAll('[data-role="pick-dim"]')].map(d => d.getBoundingClientRect());
+  if (dims.length !== 4) out.push(`${dims.length} dims, not 4`);
+  if (dims.some(d => d.width > 0 && d.height > 0 && hit(d, house))) out.push('a dim covers the house');
+  const zone = root.querySelector('[data-role="pick-zone"]')?.getBoundingClientRect();
+  if (!zone) out.push('no pick-zone');
+  else if (zone.left > house.left + 1 || zone.right < house.right - 1 || zone.top > house.top + 1 || zone.bottom < house.bottom - 1) out.push('the zone does not hold the house');
+  return out;
+};
+// In the page: every friend in the sharp picture, its box on screen; Robo's slots; the blurred picture's friends.
+const friendBoxes = () => {
+  const svgOf = img => new DOMParser().parseFromString(decodeURIComponent(img.getAttribute('src').replace(/^data:image\/svg\+xml;charset=utf-8,/, '')), 'image/svg+xml');
+  const sharp = document.querySelector('[data-role="world-sharp"]');
+  const blurred = document.querySelector('[data-role="world-bg"] .world-blurred');
+  const doc = sharp?.getAttribute('src') ? svgOf(sharp) : null;
+  const ir = sharp.getBoundingClientRect();
+  const [vx, , vw, vh] = (doc?.documentElement.getAttribute('viewBox') ?? '0 0 1 1').split(' ').map(Number);
+  const k = ir.width / vw; // slice with matching aspect: one scale both ways
+  const friends = doc ? [...doc.querySelectorAll('[data-friend]')].map(g => {
+    const s = g.querySelector('svg'), a = n => +s.getAttribute(n);
+    const x = a('x'), y = a('y'), w = a('width'), h = a('height');
+    return { name: g.dataset.friend, feetY: y + h, left: ir.left + (x - vx) * k, right: ir.left + (x + w - vx) * k,
+      top: ir.top + y * k, bottom: ir.top + (y + h) * k, door: 28 * (0.4 + 0.75 * (y + h - 90) / 270) * k };
+  }) : [];
+  const waves = doc ? doc.documentElement.outerHTML.includes('@keyframes') : false;
+  const blurFriends = blurred?.getAttribute('src') ? (svgOf(blurred).querySelectorAll('[data-friend]').length) : 0;
+  const robo = [...document.querySelectorAll('[data-role="robo-moment"] .robo-slot')].map(e => e.getBoundingClientRect())
+    .filter(b => b.width > 0).map(b => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom }));
+  return { friends, waves, blurFriends, robo, vh, ih: ir.height, k };
+};
+// Each friend Robo's slots overlap, with the overlap in px (w x h) and Robo's feet vs the friend's (px; + = Robo nearer).
+const overlapNames = ({ friends, robo }) => friends.flatMap(f => robo.flatMap(r => {
+  const ow = Math.min(r.right, f.right) - Math.max(r.left, f.left), oh = Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top);
+  return ow > 1 && oh > 1 ? [`${f.name} ${Math.round(ow)}x${Math.round(oh)} feet${r.bottom >= f.bottom ? '+' : ''}${Math.round(r.bottom - f.bottom)}`] : [];
+}));
+for (const [name, w, h] of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+  const issues = new Set();
+  const notes = [];
+  const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
+  const shot = (page, state) => page.screenshot({ path: `${OUT}/friends-${name}-${state}${RM ? '-rm' : ''}.png` });
+  const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVE_KEY);
+
+  // 1. Move-in.
+  let { ctx, page, errors } = await open(name, w, h, friendsFixture(MOVEIN_ITEMS), '', 7919, SAVE_KEY);
+  await answerNow(page);
+  try { await page.waitForSelector('[data-role="movein"]', { timeout: 8000 }); } catch { add('movein', ['the prompt did not open']); }
+  if (await page.$('[data-role="movein"]')) {
+    await page.waitForTimeout(500);
+    add('movein open', await page.evaluate(moveInCheck, [3, MOVEIN_ITEMS[0]]));
+    if (!(await page.$eval('[data-role="movein-ok"]', b => b.disabled))) add('movein open', ['OK enabled before a friend']);
+    if (RM) add('movein open', await page.evaluate(() => document.getAnimations().map(a => a.animationName ?? 'transition').map(n => `moves under Reduce Motion: ${n}`)));
+    await shot(page, 'movein');
+    const before = await answerText(page);
+    const k5 = await page.evaluate(() => { const b = document.querySelector('[data-key="5"]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    await page.touchscreen.tap(...k5);
+    await page.keyboard.press('3');
+    if ((await answerText(page)) !== before) add('movein', ['the answer changed under the prompt']);
+    const offered = await page.$$eval('[data-role="movein-friend"]', bs => bs.map(b => b.dataset.friend));
+    if (offered.join() !== 'beep,boom,room') add('movein', [`offered ${offered.join()}`]);
+    const pickFriend = offered[1] ?? 'boom';
+    await tapEl(page, `[data-role="movein-friend"][data-friend="${pickFriend}"]`);
+    await page.waitForTimeout(300);
+    const selected = () => page.$$eval('[data-role="movein-friend"][data-selected]', bs => bs.map(b => b.dataset.friend).join());
+    if ((await selected()) !== pickFriend) add('movein chosen', [`selected ${await selected()}, not ${pickFriend}`]);
+    if (await page.$eval('[data-role="movein-ok"]', b => b.disabled)) add('movein chosen', ['OK still disabled']);
+    add('movein chosen', await page.evaluate(moveInCheck, [3, MOVEIN_ITEMS[0]]));
+    await shot(page, 'movein-chosen');
+    await page.setViewportSize({ width: h, height: w });
+    await page.waitForTimeout(500);
+    add('movein rotated', await page.evaluate(moveInCheck, [3, MOVEIN_ITEMS[0]]));
+    if ((await selected()) !== pickFriend) add('movein rotated', ['choice lost']);
+    await shot(page, 'movein-rotated');
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(500);
+    add('movein rotated back', await page.evaluate(moveInCheck, [3, MOVEIN_ITEMS[0]]));
+    if ((await selected()) !== pickFriend) add('movein rotated back', ['choice lost']);
+    await tapEl(page, '[data-role="movein-ok"]');
+    await page.waitForTimeout(400);
+    const cheer = await page.evaluate(() => [document.querySelector('[data-role="movein-words"]')?.textContent,
+      document.querySelectorAll('[data-role="movein"] [data-role="pick-dim"]').length]);
+    const nameOf = f => f[0].toUpperCase() + f.slice(1);
+    if (cheer[0] !== `Welcome home, ${nameOf(pickFriend)}!`) add('movein ok', [`cheer "${cheer[0]}"`]);
+    if (cheer[1]) add('movein ok', ['dims still showing']);
+    await shot(page, 'movein-cheer');
+    const w1 = await saved(page);
+    const housed = w1.items.map(i => i.friend ?? null);
+    if (housed.join() !== [pickFriend, null, null].join()) add('movein ok', [`saved friends ${JSON.stringify(housed)}`]);
+    // A second OK tap after the first does nothing (locked).
+    await tapEl(page, '[data-role="movein-ok"]').catch(() => {});
+    if ((await saved(page)).items.filter(i => i.friend).length !== 1) add('movein ok', ['a second OK changed the save']);
+    // The second house: the prompt comes back after the cheer with the two friends left.
+    try {
+      await page.waitForFunction(n => document.querySelectorAll('[data-role="movein-friend"]').length === n
+        && !document.querySelector('[data-role="movein"][data-locked]'), 2, { timeout: 5000 });
+      await page.waitForTimeout(500);
+      add('movein 2', await page.evaluate(moveInCheck, [2, MOVEIN_ITEMS[2]]));
+      const left = await page.$$eval('[data-role="movein-friend"]', bs => bs.map(b => b.dataset.friend));
+      if (left.includes(pickFriend)) add('movein 2', [`${pickFriend} offered again`]);
+      await shot(page, 'movein-2');
+      await tapEl(page, `[data-role="movein-friend"][data-friend="${left[0]}"]`);
+      await page.waitForTimeout(200);
+      await tapEl(page, '[data-role="movein-ok"]');
+      await page.waitForTimeout(400);
+      const w2 = await saved(page);
+      if (w2.items.map(i => i.friend ?? null).join() !== [pickFriend, null, left[0]].join()) add('movein 2', [`saved ${JSON.stringify(w2.items)}`]);
+      try { await page.waitForSelector('[data-role="movein"]', { state: 'detached', timeout: 5000 }); } catch { add('movein 2', ['the prompt did not close']); }
+      await page.waitForTimeout(400);
+      add('movein done', (await page.evaluate(measure, [undefined, expectFor(name)])).issues);
+      const now = await answerText(page);
+      await page.dispatchEvent('[data-key="2"]', 'pointerdown');
+      if ((await answerText(page)) === now) add('movein done', ['the pad does nothing after the prompt']);
+      // The blurred world behind the math never has a friend.
+      const bf = await page.evaluate(friendBoxes);
+      if (bf.blurFriends) add('movein done', [`${bf.blurFriends} friends in the blurred world`]);
+    } catch { add('movein 2', ['no second prompt with two friends']); }
+  }
+  add('movein errors', errors); await ctx.close();
+
+  // 2. Waving.
+  const celebrations = [
+    ['stars', friendsFixture(FRIEND_ITEMS, undefined, 19), '?roboRng=0', 'walk'],
+    ['conga', friendsFixture(FRIEND_ITEMS, undefined, 99), '', 'conga'],
+    ['day', friendsFixture(FRIEND_ITEMS, { right: 9, days: 2, practised: 2 }, 41), '', 'day'],
+  ];
+  for (const [label, fixture, query, moment] of celebrations) {
+    ({ ctx, page, errors } = await open(name, w, h, fixture, query, 7919, SAVE_KEY));
+    const bf0 = await page.evaluate(friendBoxes);
+    if (bf0.blurFriends) add(label, [`${bf0.blurFriends} friends in the blurred world`]);
+    const t0 = Date.now();
+    await answerNow(page);
+    try { await page.waitForSelector(`[data-moment="${moment}"]`, { timeout: 4000 }); } catch { add(label, [`no ${moment} scene`]); await ctx.close(); continue; }
+    const tScene = Date.now();
+    // The scene's length from its own animations (the walk and conga cross; the day stands), for the 40% / 70% samples.
+    const ms = await page.evaluate(() => {
+      const m = document.querySelector('[data-role="robo-moment"]');
+      const ends = document.getAnimations().filter(a => m?.contains(a.effect?.target)).map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite);
+      return ends.length ? Math.max(...ends) : 4000;
+    });
+    const seen = new Set(), worst = {};
+    const sample = async tag => {
+      if (!(await page.$(`[data-moment="${moment}"]`))) return null;
+      const b = await page.evaluate(friendBoxes);
+      if (b.friends.length !== 3) add(`${label} ${tag}`, [`${b.friends.length} friends in the sharp picture, not 3`]);
+      if (b.blurFriends) add(`${label} ${tag}`, ['friends in the blurred world']);
+      if (RM ? b.waves : !b.waves) add(`${label} ${tag}`, [RM ? 'the friends wave under Reduce Motion' : 'the friends do not wave']);
+      for (const f of b.friends) {
+        if (f.left < -1 || f.right > w + 1 || f.top < -1 || f.bottom > h + 1) add(`${label} ${tag}`, [`${f.name} off-screen (${Math.round(f.left)},${Math.round(f.top)})-(${Math.round(f.right)},${Math.round(f.bottom)})`]);
+        const fh = f.bottom - f.top;
+        if (!(fh < f.door)) add(`${label} ${tag}`, [`${f.name} ${fh.toFixed(1)}px not under a door ${f.door.toFixed(1)}px`]);
+        worst[f.name] = `${fh.toFixed(1)}/${f.door.toFixed(1)}px`;
+      }
+      for (const n of overlapNames(b)) seen.add(`${n}@${tag}`);
+      return b;
+    };
+    await page.waitForTimeout(250);
+    await shot(page, `cel-${label}`);
+    // Every 250 ms for the record; at 40% and 70% an overlap fails the check.
+    const start = tScene;
+    for (const [frac, strict] of [[0.4, true], [0.7, true]]) {
+      while (Date.now() - start < frac * ms - 260) {
+        await sample(`t${Date.now() - start}`);
+        await page.waitForTimeout(200);
+      }
+      await page.waitForTimeout(Math.max(0, frac * ms - (Date.now() - start)));
+      const b = await sample(`${frac * 100}%`);
+      if (b && strict && overlapNames(b).length) add(`${label} ${frac * 100}%`, [`Robo overlaps ${overlapNames(b).join(', ')}`]);
+      await shot(page, `cel-${label}-${frac * 100}`);
+    }
+    while (await page.$(`[data-moment="${moment}"]`)) { await sample(`t${Date.now() - start}`); await page.waitForTimeout(250); if (Date.now() - t0 > 12000) break; }
+    const tEnd = Date.now();
+    try { await page.waitForSelector('.app[data-world-moment]', { state: 'detached', timeout: 4000 }); } catch { add(label, ['the math did not come back']); }
+    const total = Date.now() - t0;
+    if (total > 8000) add(label, [`the whole thing took ${total} ms (cap 8000)`]);
+    if (moment === 'conga' && tEnd - tScene > 6400) add(label, [`the conga took ${tEnd - tScene} ms (cap 6400)`]);
+    notes.push(`${label}: scene ${Math.round(ms)}ms, total ${total}ms, heights ${JSON.stringify(worst)}${seen.size ? `, overlaps (sampled) ${[...seen].join(' ')}` : ''}`);
+    if (seen.size) add(label, [`Robo overlapped a friend while sampling: ${[...seen].join(' ')}`]);
+    add(`${label} errors`, errors); await ctx.close();
+  }
+
+  const ok = issues.size === 0;
+  if (!ok) failures++;
+  const list = [...issues];
+  console.log(`friends-${name}`.padEnd(22), ok ? 'ok' : 'FAIL', ok ? '' : '\n    ' + list.slice(0, 12).join('\n    ') + (list.length > 12 ? `\n    …+${list.length - 12}` : ''));
+  console.log('    ' + notes.join('\n    '));
 }
 
 await browser.close();
