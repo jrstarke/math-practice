@@ -180,10 +180,15 @@ describe('friends', () => {
     expect(friendSpot(edge).x).toBeLessThan(edge.x);
     for (const x of [12, 258]) for (const y of [102, 200, 360]) {
       const h = house(x, y), s = friendSpot(h), r = FRIEND_HALF_W * depthScale(y);
-      expect(s.y).toBe(y + 3);
+      expect(s.y).toBe(Math.min(y + 3, AREA_H));
       expect(s.x - r).toBeGreaterThanOrEqual(0);
       expect(s.x + r).toBeLessThanOrEqual(AREA_W);
     }
+  });
+
+  test('friendSpot: feet stay inside the picture for a house at the bottom, and sit 3 below a mid-area house', () => {
+    expect(friendSpot(house(100, 360)).y).toBeLessThanOrEqual(AREA_H);
+    expect(friendSpot(house(100, 250)).y).toBe(253);
   });
 
   test('validation', () => {

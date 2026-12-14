@@ -425,7 +425,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     worldMoment = true;
     momentTimer = later(() => {
       appEl.setAttribute('data-world-moment', '');
-      bg.focus(true, !prefersReducedMotion()); // the friends wave (still with Reduce Motion)
+      bg.focus(true, !prefersReducedMotion()); // the friends wave (with Reduce Motion they stand still)
       robo.show(false);
       skipBtn.hidden = false;
       momentTimer = later(() => {

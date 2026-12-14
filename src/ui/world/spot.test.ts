@@ -91,7 +91,7 @@ describe('friends are obstacles', () => {
   it('chooseLaneY counts a friend like an obstacle', () => {
     // house at 325 is exactly 20 from lane 345 (not counted); its friend at 328 is near every lower lane
     expect(chooseLaneY([{ kind: 'house', area: 0, x: 100, y: 325 }])).toBe(345);
-    expect(chooseLaneY([home(100, 325)])).not.toBe(345);
+    expect(chooseLaneY([home(100, 325)])).toBe(300);
   });
 
   // Robo crosses the whole screen at the lane (conga) or at his spot's depth (the 20-star walk), and friends are not in the

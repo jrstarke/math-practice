@@ -36,13 +36,13 @@ function setup(over: Partial<MoveInDeps> = {}) {
   return { view, deps, onMovedIn, onDone, q, buttons, choose, ok, okDisabled, words, selected, scene, dims };
 }
 
-/** The house's drawn extent on screen: x ±30 and y -64..0 at its itemScale, in the shared world frame. */
+/** The house's drawn extent on screen, padded by 2 world units on every side: x ±30 and y -64..0 at its itemScale. */
 function houseBox(house: WorldItem) {
   const b = worldFrame(window.innerWidth, window.innerHeight);
   const s = itemScale(house), sx = b.width / AREA_W, sy = b.height / AREA_H;
   return {
-    l: b.left + (house.x - 30 * s) * sx, r: b.left + (house.x + 30 * s) * sx,
-    t: b.top + (house.y - 64 * s) * sy, b: b.top + house.y * sy,
+    l: b.left + (house.x - 30 * s - 2) * sx, r: b.left + (house.x + 30 * s + 2) * sx,
+    t: b.top + (house.y - 64 * s - 2) * sy, b: b.top + (house.y + 2) * sy,
   };
 }
 

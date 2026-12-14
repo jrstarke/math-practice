@@ -144,6 +144,12 @@ describe('sceneSvg: friends beside their houses', () => {
     expect(+g.getAttribute('x')! + +g.getAttribute('width')! / 2).toBeCloseTo(spot.x, 1);
     expect(+g.getAttribute('y')! + +g.getAttribute('height')!).toBeCloseTo(spot.y, 1);
   });
+  test('a friend clamped to the same depth as a bottom house is still drawn after it', () => {
+    const low: WorldItem = { kind: 'house', area: 0, x: 100, y: 360, friend: 'boom' };
+    expect(friendSpot(low).y).toBe(360);
+    const svg = sceneSvg([low]);
+    expect(pos(svg, 'data-friend')).toBeGreaterThan(pos(svg, 'data-kind="house"'));
+  });
   test("friends: 'none' draws none; 'wave' animates; 'stand' (the default) does not", () => {
     expect(sceneSvg([home], { friends: 'none' })).not.toContain('data-friend');
     expect(sceneSvg([home], { friends: 'wave' })).toContain('animation');

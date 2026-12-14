@@ -21,8 +21,9 @@ export interface MoveInDeps {
   onDone(): void;
 }
 
-/** A house's drawing (kinds.ts) at scale 1 spans x -30..30 and y -64..0 around its feet. */
-const HOUSE_HALF_W = 30, HOUSE_TOP = 64;
+/** A house's drawing (kinds.ts) at scale 1 spans x -30..30 and y -64..0 around its feet; the lit box adds LIT_PAD world
+ * units on every side (the roof's stroke and round joins poke past the drawn extent). */
+const HOUSE_DRAWN_HALF_W = 30, HOUSE_TOP = 64, LIT_PAD = 2;
 
 const px = (n: number) => `${n}px`;
 
@@ -61,8 +62,8 @@ export function createMoveIn(deps: MoveInDeps): { el: HTMLElement; destroy(): vo
     const s = itemScale(house);
     const box = stage.box();
     const sx = box.width / AREA_W, sy = box.height / AREA_H;
-    const l = box.left + (house.x - HOUSE_HALF_W * s) * sx, r = box.left + (house.x + HOUSE_HALF_W * s) * sx;
-    const t = box.top + (house.y - HOUSE_TOP * s) * sy, b = box.top + house.y * sy;
+    const l = box.left + (house.x - HOUSE_DRAWN_HALF_W * s - LIT_PAD) * sx, r = box.left + (house.x + HOUSE_DRAWN_HALF_W * s + LIT_PAD) * sx;
+    const t = box.top + (house.y - HOUSE_TOP * s - LIT_PAD) * sy, b = box.top + (house.y + LIT_PAD) * sy;
     const vw = window.innerWidth, vh = window.innerHeight;
     const rect = (role: string, x: number, y: number, w: number, h: number) => {
       const d = el('div', { class: role, 'data-role': role });

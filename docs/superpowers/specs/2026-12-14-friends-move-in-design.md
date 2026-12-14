@@ -1,6 +1,6 @@
 # Friends move in (Robo's world, part 2)
 
-Date: 2026-12-14. Status: DRAFT, builder check done, awaiting the user's approval.
+Date: 2026-12-14. Status: approved by the user on 2026-12-14; built on branch feat/friends-move-in.
 Follows `2026-11-11-robos-world-design.md` ("Her friends move in") and `2026-11-15-robo-in-scale-design.md` (houses are
 bigger than Robo's door-height so friends fit).
 

@@ -147,7 +147,7 @@ export function friendSpot(house: WorldItem): { x: number; y: number } {
   const k = depthScale(house.y);
   const offset = (HOUSE_HALF_W + FRIEND_HALF_W) * k;
   const right = house.x + offset + FRIEND_HALF_W * k <= AREA_W - 2;
-  return { x: right ? house.x + offset : house.x - offset, y: house.y + 3 };
+  return { x: right ? house.x + offset : house.x - offset, y: Math.min(house.y + 3, AREA_H) };
 }
 
 export const MOVE_IN_PROMPT = 'Who should move in?';
