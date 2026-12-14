@@ -136,13 +136,16 @@ export function moveIn(w: WorldState, house: number, friend: FriendName): WorldS
   return { ...w, items: w.items.map((it, i) => (i === house ? { ...it, friend } : it)) };
 }
 
+/** Half a house's width at scale 1, in world units. */
+export const HOUSE_HALF_W = 26;
+
 /** Half a friend's width at scale 1, in world units. */
 export const FRIEND_HALF_W = 9;
 
 /** Where a friend's feet go: beside the house (right, or left when the right would leave the area). */
 export function friendSpot(house: WorldItem): { x: number; y: number } {
   const k = depthScale(house.y);
-  const offset = (26 + FRIEND_HALF_W) * k;
+  const offset = (HOUSE_HALF_W + FRIEND_HALF_W) * k;
   const right = house.x + offset + FRIEND_HALF_W * k <= AREA_W - 2;
   return { x: right ? house.x + offset : house.x - offset, y: house.y + 3 };
 }

@@ -39,3 +39,11 @@ test('css: fixed, takes no taps, above Robo\'s moment layer (5) and below the sk
   expect(z('.world-front')).toBeGreaterThan(5);
   expect(z('.world-skip')).toBeGreaterThan(z('.world-front'));
 });
+
+test('the front picture never draws a friend, even one nearer than Robo', () => {
+  const f = createWorldFront();
+  f.show([{ kind: 'house', area: 0, x: 100, y: 300, friend: 'beep' }], 100);
+  const svg = decodeURIComponent(f.el.getAttribute('src')!);
+  expect(svg).toContain('data-kind="house"');
+  expect(svg).not.toContain('data-friend');
+});

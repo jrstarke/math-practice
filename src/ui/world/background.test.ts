@@ -142,3 +142,26 @@ describe('coming into focus (a sharp twin that fades in)', () => {
     expect(css).not.toMatch(/filter:\s*blur/);
   });
 });
+
+describe('friends in the background', () => {
+  const home: WorldItem = { kind: 'house', area: 0, x: 100, y: 300, friend: 'room' };
+  const sharp = (el: HTMLElement) => el.querySelector<HTMLImageElement>('[data-role="world-sharp"]')!;
+  const decode = (i: HTMLImageElement) => decodeURIComponent(i.getAttribute('src')!.slice(i.getAttribute('src')!.indexOf(',') + 1));
+  test('the blurred picture has no friend; the sharp one stands them, waving only on focus(true, true)', () => {
+    const bg = createWorldBackground();
+    bg.update([home]);
+    expect(svgOf(bg.el)).not.toContain('data-friend');
+    bg.focus(true);
+    expect(decode(sharp(bg.el))).toContain('data-friend="room"');
+    expect(decode(sharp(bg.el))).not.toContain('animation');
+    bg.focus(true, true);
+    expect(decode(sharp(bg.el))).toContain('animation');
+    bg.focus(true, false);
+    expect(decode(sharp(bg.el))).not.toContain('animation');
+    bg.focus(true, true);
+    bg.focus(false);
+    expect(decode(sharp(bg.el))).not.toContain('animation');
+    expect(svgOf(bg.el)).not.toContain('data-friend');
+    bg.destroy();
+  });
+});

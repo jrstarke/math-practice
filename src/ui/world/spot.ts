@@ -1,9 +1,13 @@
-import { depthScale, type WorldItem, type WorldKind } from '../../core/world';
+import { FRIEND_HALF_W, HOUSE_HALF_W, depthScale, friendSpot, type WorldItem, type WorldKind } from '../../core/world';
 
-const HALF_WIDTH: Partial<Record<WorldKind, number>> = { house: 26, tree: 20, bush: 22, lake: 42 };
+const HALF_WIDTH: Partial<Record<WorldKind, number>> = { house: HOUSE_HALF_W, tree: 20, bush: 22, lake: 42 };
 const CENTRE_X = 135;
 
-const solid = (items: readonly WorldItem[]) => items.filter((i) => i.kind !== 'mountain');
+/** Everything Robo must keep clear of: each placed thing (never a mountain) and each housed friend, as a spot and a half-width at scale 1. */
+const solid = (items: readonly WorldItem[]): { x: number; y: number; half: number }[] => [
+  ...items.filter((i) => i.kind !== 'mountain').map((i) => ({ x: i.x, y: i.y, half: HALF_WIDTH[i.kind] ?? 0 })),
+  ...items.filter((i) => i.friend !== undefined).map((i) => ({ ...friendSpot(i), half: FRIEND_HALF_W })),
+];
 
 /** Where Robo's feet go: the emptiest patch of ground, preferring the nearer (lower) part of it. */
 export function chooseSpot(items: readonly WorldItem[]): { x: number; y: number } {
@@ -15,7 +19,7 @@ export function chooseSpot(items: readonly WorldItem[]): { x: number; y: number 
     for (let x = 40; x <= 230; x += 10) {
       let clear = Infinity;
       for (const o of obstacles) {
-        const half = (HALF_WIDTH[o.kind] ?? 0) * depthScale(o.y);
+        const half = o.half * depthScale(o.y);
         clear = Math.min(clear, Math.hypot(x - o.x, 1.5 * (y - o.y)) - half);
       }
       const score = Math.min(clear, 60) + 0.05 * y;

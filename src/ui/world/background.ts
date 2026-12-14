@@ -10,7 +10,7 @@ const px = (n: number) => `${n}px`;
  * Her world behind the math: blurred once into a picture (the blur is inside the SVG, never a live CSS filter) on its
  * own layer, still, under a light veil. Behind `.app`, decorative and never in the way of a tap.
  */
-export function createWorldBackground(): { el: HTMLElement; update(items: WorldItem[]): void; focus(on: boolean): void; destroy(): void } {
+export function createWorldBackground(): { el: HTMLElement; update(items: WorldItem[]): void; focus(on: boolean, wave?: boolean): void; destroy(): void } {
   const img = el('img', { class: 'world-blurred', alt: '', draggable: 'false' });
   // The sharp twin: the same world unblurred, drawn the first time she needs it. Cross-faded in by opacity (CSS), never a live blur.
   const sharp = el('img', { class: 'world-sharp', 'data-role': 'world-sharp', alt: '', draggable: 'false' });
@@ -22,6 +22,7 @@ export function createWorldBackground(): { el: HTMLElement; update(items: WorldI
   let extent = { x0: 0, x1: AREA_W };
   let rev = 0;
   let focused = false;
+  let waving = false;
   let sharpKey = '';
 
   function layout(): void {
@@ -42,24 +43,28 @@ export function createWorldBackground(): { el: HTMLElement; update(items: WorldI
     const next = JSON.stringify([items, extent]);
     if (next === key) return;
     key = next;
-    img.src = svgDataUri(sceneSvg(items, { blur: 2, extent }));
+    img.src = svgDataUri(sceneSvg(items, { blur: 2, extent, friends: 'none' }));
     root.dataset.rev = String(++rev);
     drawSharp();
   }
 
   /** Only once she has asked for focus (and then whenever the world changes), so the math never pays for it. */
-  function drawSharp(): void {
-    if (!focused) return;
-    const next = JSON.stringify([items, extent]);
+  function drawSharp(settle = false): void {
+    if (!focused && !settle) return;
+    const friends = waving ? 'wave' : 'stand';
+    const next = JSON.stringify([items, extent, friends]);
     if (next === sharpKey) return;
     sharpKey = next;
-    sharp.src = svgDataUri(sceneSvg(items, { extent }));
+    sharp.src = svgDataUri(sceneSvg(items, { extent, friends }));
   }
 
-  function focus(on: boolean): void {
+  /** `wave`: the friends wave in the sharp picture (a world celebration); otherwise they only stand. */
+  function focus(on: boolean, wave = false): void {
     focused = on;
+    const was = waving;
+    waving = on && wave;
     root.toggleAttribute('data-focus', on);
-    drawSharp();
+    drawSharp(was && !waving); // leaving a wave: the hidden picture stops animating
   }
 
   function update(next: WorldItem[]): void {

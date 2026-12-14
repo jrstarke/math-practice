@@ -1,4 +1,5 @@
-import { AREA_H, AREA_W, HORIZON_Y, depthScale, type WorldItem } from '../../core/world';
+import { AREA_H, AREA_W, HORIZON_Y, depthScale, friendSpot, FRIENDS, type WorldItem } from '../../core/world';
+import { friendSvg, type FriendMode } from './friends';
 import { OUTLINE, drawHill, drawKind } from './kinds';
 
 export const SKY_TOP = '#bfe6ff', SKY_LOW = '#eaf7ff', GROUND = '#d8efc4';
@@ -25,13 +26,24 @@ function hillsAcross(x0: number, x1: number): string {
 /**
  * The whole world as one SVG string. With `blur` the land is blurred inside the SVG itself. `extent` is the stretch of
  * world x it shows (default: one area, 0..270): wider, the sky, ground and hills simply carry on past the area's sides.
+ * `friends` (default 'stand') is how the friends housed in her houses are drawn: not at all, standing, or waving.
  */
-export function sceneSvg(items: WorldItem[], opts: { blur?: number; extent?: { x0: number; x1: number } } = {}): string {
+export function sceneSvg(items: WorldItem[], opts: { blur?: number; extent?: { x0: number; x1: number }; friends?: FriendMode } = {}): string {
   const { x0, x1 } = opts.extent ?? { x0: 0, x1: AREA_W };
   const span = x1 - x0;
   const sorted = items.map((it, i) => ({ it, i })).sort((a, b) => a.it.y - b.it.y || a.i - b.i).map((e) => e.it);
   const mountains = sorted.filter((i) => i.kind === 'mountain').map((i) => tag(drawKind('mountain', i.x, HORIZON_Y, itemScale(i)), i));
-  const rest = sorted.filter((i) => i.kind !== 'mountain').map((i) => tag(drawKind(i.kind, i.x, i.y, itemScale(i)), i));
+  const mode = opts.friends ?? 'stand';
+  const nearToFar = sorted.filter((i) => i.kind !== 'mountain').flatMap((i) => {
+    const out = [{ y: i.y, svg: tag(drawKind(i.kind, i.x, i.y, itemScale(i)), i) }];
+    if (mode !== 'none' && i.friend !== undefined) {
+      const at = friendSpot(i);
+      out.push({ y: at.y, svg: friendSvg(i.friend, at.x, at.y, depthScale(at.y), mode, FRIENDS.indexOf(i.friend) * 0.4) });
+    }
+    return out;
+  });
+  // A friend is drawn by where her feet are, so a thing between the house and her feet falls in the right order.
+  const rest = nearToFar.map((e, k) => ({ e, k })).sort((a, b) => a.e.y - b.e.y || a.k - b.k).map(({ e }) => e.svg);
   const land = `<rect x="${x0}" width="${span}" height="${HORIZON_Y}" fill="url(#sky)"/>`
     + `<rect x="${x0}" y="${HORIZON_Y}" width="${span}" height="${AREA_H - HORIZON_Y}" fill="${GROUND}"/>`
     + `<circle cx="226" cy="26" r="15" fill="#ffe27a" ${OUTLINE}/>`

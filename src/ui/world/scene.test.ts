@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { KINDS, depthScale, type WorldItem } from '../../core/world';
+import { KINDS, depthScale, friendSpot, type WorldItem } from '../../core/world';
 import { drawKind, KIND_NAMES } from './kinds';
 import { frontSvg, sceneExtent, sceneSvg, svgDataUri, SKY_TOP, SKY_LOW, GROUND } from './scene';
 
@@ -129,5 +129,37 @@ describe('frontSvg: only what stands nearer than Robo\'s feet', () => {
     const d = parse(frontSvg(items, 400, { extent }));
     expect(d.querySelector('parsererror')).toBeNull();
     expect(kindsIn(frontSvg(items, 400, { extent }))).toHaveLength(0);
+  });
+});
+
+describe('sceneSvg: friends beside their houses', () => {
+  const home: WorldItem = { kind: 'house', area: 0, x: 100, y: 300, friend: 'boom' };
+  const pos = (svg: string, sel: string) => svg.indexOf(sel);
+  test('a housed friend is drawn once, beside the house and after it', () => {
+    const svg = sceneSvg([home]);
+    expect(svg.match(/data-friend="boom"/g)).toHaveLength(1);
+    expect(pos(svg, 'data-friend')).toBeGreaterThan(pos(svg, 'data-kind="house"'));
+    const spot = friendSpot(home);
+    const g = parse(svg).querySelector('g[data-friend] > svg')!;
+    expect(+g.getAttribute('x')! + +g.getAttribute('width')! / 2).toBeCloseTo(spot.x, 1);
+    expect(+g.getAttribute('y')! + +g.getAttribute('height')!).toBeCloseTo(spot.y, 1);
+  });
+  test("friends: 'none' draws none; 'wave' animates; 'stand' (the default) does not", () => {
+    expect(sceneSvg([home], { friends: 'none' })).not.toContain('data-friend');
+    expect(sceneSvg([home], { friends: 'wave' })).toContain('animation');
+    expect(sceneSvg([home], { friends: 'stand' })).not.toContain('animation');
+    expect(sceneSvg([home])).toContain('data-friend');
+    expect(sceneSvg([home])).not.toContain('animation');
+  });
+  test('a friend whose house is nearer than a tree sorts after the tree', () => {
+    const svg = sceneSvg([it('tree', 50, 250), home]);
+    expect(pos(svg, 'data-friend')).toBeGreaterThan(pos(svg, 'data-kind="tree"'));
+  });
+  test('a tree standing between the house and the friend\'s feet is drawn before the friend', () => {
+    const svg = sceneSvg([home, it('tree', 50, 302)]);
+    expect(pos(svg, 'data-friend')).toBeGreaterThan(pos(svg, 'data-kind="tree"'));
+  });
+  test('frontSvg draws no friends', () => {
+    expect(frontSvg([home], 100, { extent: { x0: 0, x1: 270 } })).not.toContain('data-friend');
   });
 });

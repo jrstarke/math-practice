@@ -1,4 +1,4 @@
-import { KINDS, depthScale, zoneOf, type WorldItem, type WorldKind } from '../../core/world';
+import { FRIEND_HALF_W, KINDS, depthScale, friendSpot, zoneOf, type WorldItem, type WorldKind } from '../../core/world';
 import { chooseLaneY, chooseSpot } from './spot';
 
 const item = (kind: WorldKind, x: number, y: number): WorldItem => ({ kind, area: 0, x, y });
@@ -71,5 +71,26 @@ describe('chooseLaneY', () => {
     expect(y).toBeGreaterThanOrEqual(200);
     expect(y).toBeLessThanOrEqual(345);
     expect(Math.abs(y - 300)).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe('friends are obstacles', () => {
+  const home = (x: number, y: number): WorldItem => ({ kind: 'house', area: 0, x, y, friend: 'beep' });
+  it('chooseSpot keeps clear of a friend', () => {
+    for (const [x, y] of [[135, 300], [100, 340], [200, 250], [135, 345]]) {
+      const h = home(x, y), f = friendSpot(h);
+      const p = chooseSpot([h]);
+      expect(Math.hypot(p.x - f.x, 1.5 * (p.y - f.y))).toBeGreaterThanOrEqual(FRIEND_HALF_W * depthScale(f.y));
+    }
+  });
+  it('a friend changes where Robo goes', () => {
+    const h = home(70, 300);
+    const vacant: WorldItem = { kind: 'house', area: 0, x: 70, y: 300 };
+    expect(chooseSpot([h])).not.toEqual(chooseSpot([vacant]));
+  });
+  it('chooseLaneY counts a friend like an obstacle', () => {
+    // house at 325 is exactly 20 from lane 345 (not counted); its friend at 328 is 17 away (counted)
+    expect(chooseLaneY([{ kind: 'house', area: 0, x: 100, y: 325 }])).toBe(345);
+    expect(chooseLaneY([home(100, 325)])).toBe(305);
   });
 });
