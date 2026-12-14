@@ -1,4 +1,4 @@
-import { FRIEND_HALF_W, KINDS, depthScale, friendSpot, zoneOf, type WorldItem, type WorldKind } from '../../core/world';
+import { FRIEND_HALF_W, KINDS, depthScale, friendSpot, robotUnits, zoneOf, type WorldItem, type WorldKind } from '../../core/world';
 import { chooseLaneY, chooseSpot } from './spot';
 
 const item = (kind: WorldKind, x: number, y: number): WorldItem => ({ kind, area: 0, x, y });
@@ -89,8 +89,36 @@ describe('friends are obstacles', () => {
     expect(chooseSpot([h])).not.toEqual(chooseSpot([vacant]));
   });
   it('chooseLaneY counts a friend like an obstacle', () => {
-    // house at 325 is exactly 20 from lane 345 (not counted); its friend at 328 is 17 away (counted)
+    // house at 325 is exactly 20 from lane 345 (not counted); its friend at 328 is near every lower lane
     expect(chooseLaneY([{ kind: 'house', area: 0, x: 100, y: 325 }])).toBe(345);
-    expect(chooseLaneY([home(100, 325)])).toBe(305);
+    expect(chooseLaneY([home(100, 325)])).not.toBe(345);
+  });
+
+  // Robo crosses the whole screen at the lane (conga) or at his spot's depth (the 20-star walk), and friends are not in the
+  // front picture: wherever his box and a friend's share a height on screen, he is drawn over the friend.
+  const span = (feetY: number) => [feetY - robotUnits(feetY), feetY] as const;
+  const clearOf = (y: number, items: WorldItem[]) => items.filter((i) => i.friend !== undefined).every((i) => {
+    const [ft, fb] = span(friendSpot(i).y), [rt, rb] = span(y);
+    return rb <= ft || rt >= fb;
+  });
+  const worlds: WorldItem[][] = [
+    [home(100, 325)],
+    [home(135, 300)],
+    [{ ...home(14, 220), friend: 'beep' }, { ...home(258, 250), friend: 'boom' }, { ...home(140, 320), friend: 'room' }, item('tree', 90, 170)],
+    [{ ...home(60, 200), friend: 'beep' }, { ...home(200, 250), friend: 'boom' }, { ...home(120, 330), friend: 'room' }, item('tree', 30, 280)],
+  ];
+  it('the conga lane never shares a height with a friend (when a clear lane exists)', () => {
+    for (const items of worlds) expect(clearOf(chooseLaneY(items), items)).toBe(true);
+  });
+  it("Robo's spot (where the walk crosses) never shares a height with a friend (when a clear band exists)", () => {
+    for (const items of worlds) expect(clearOf(chooseSpot(items).y, items)).toBe(true);
+  });
+  it('a world with no friends keeps its lane and spot (values from before friends were held to their height)', () => {
+    const a = [item('house', 150, 300), item('tree', 60, 250), item('bush', 200, 340)];
+    const b = [item('house', 60, 200), item('house', 200, 250), item('house', 120, 330), item('tree', 30, 280), item('lake', 120, 280)];
+    expect(chooseLaneY(a)).toBe(320);
+    expect(chooseSpot(a)).toEqual({ x: 80, y: 340 });
+    expect(chooseLaneY(b)).toBe(310);
+    expect(chooseSpot(b)).toEqual({ x: 210, y: 340 });
   });
 });
