@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { WorldItem } from '../../core/world';
 import css from './world.css?raw';
-import { createWorldBackground } from './background';
+import { createWorldBackground, FADE_OUT_MS } from './background';
 import { worldFrame } from './frame';
 
 const tree: WorldItem = { kind: 'tree', area: 0, x: 100, y: 200 };
@@ -147,6 +147,8 @@ describe('friends in the background', () => {
   const home: WorldItem = { kind: 'house', area: 0, x: 100, y: 300, friend: 'room' };
   const sharp = (el: HTMLElement) => el.querySelector<HTMLImageElement>('[data-role="world-sharp"]')!;
   const decode = (i: HTMLImageElement) => decodeURIComponent(i.getAttribute('src')!.slice(i.getAttribute('src')!.indexOf(',') + 1));
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
   test('the blurred picture has no friend; the sharp one stands them, waving only on focus(true, true)', () => {
     const bg = createWorldBackground();
     bg.update([home]);
@@ -160,8 +162,64 @@ describe('friends in the background', () => {
     expect(decode(sharp(bg.el))).not.toContain('animation');
     bg.focus(true, true);
     bg.focus(false);
+    vi.advanceTimersByTime(FADE_OUT_MS);
     expect(decode(sharp(bg.el))).not.toContain('animation');
     expect(svgOf(bg.el)).not.toContain('data-friend');
     bg.destroy();
+  });
+
+  test('the settle redraw after a wave waits for the fade-out (which css.world-sharp sets)', () => {
+    const fade = css.match(/\.world-sharp\s*\{[^}]*transition:\s*opacity\s+([\d.]+)s/)![1]!;
+    expect(FADE_OUT_MS).toBeGreaterThanOrEqual(Number(fade) * 1000);
+    expect(FADE_OUT_MS).toBeLessThan(Number(fade) * 1000 + 200);
+    const bg = createWorldBackground();
+    bg.update([home]);
+    bg.focus(true, true);
+    const waving = sharp(bg.el).getAttribute('src');
+    bg.focus(false);
+    expect(sharp(bg.el).getAttribute('src')).toBe(waving);
+    vi.advanceTimersByTime(FADE_OUT_MS - 1);
+    expect(sharp(bg.el).getAttribute('src')).toBe(waving);
+    vi.advanceTimersByTime(1);
+    expect(sharp(bg.el).getAttribute('src')).not.toBe(waving);
+    expect(decode(sharp(bg.el))).not.toContain('animation');
+    bg.destroy();
+  });
+
+  test('focus(true, true) again before the fade ends cancels the settle: the waving picture stays', () => {
+    const bg = createWorldBackground();
+    bg.update([home]);
+    bg.focus(true, true);
+    const waving = sharp(bg.el).getAttribute('src');
+    bg.focus(false);
+    vi.advanceTimersByTime(FADE_OUT_MS - 100);
+    bg.focus(true, true);
+    vi.advanceTimersByTime(5000);
+    expect(sharp(bg.el).getAttribute('src')).toBe(waving);
+    bg.destroy();
+  });
+
+  test('a redraw (the world changed) during the wait settles at once and leaves no stale timer', () => {
+    const bg = createWorldBackground();
+    bg.update([home]);
+    bg.focus(true, true);
+    bg.focus(false);
+    bg.update([home, tree]);
+    expect(decode(sharp(bg.el))).not.toContain('animation');
+    expect(vi.getTimerCount()).toBe(0);
+    bg.destroy();
+  });
+
+  test('destroy clears the pending settle', () => {
+    const bg = createWorldBackground();
+    bg.update([home]);
+    bg.focus(true, true);
+    const waving = sharp(bg.el).getAttribute('src');
+    bg.focus(false);
+    expect(vi.getTimerCount()).toBe(1);
+    bg.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(5000);
+    expect(sharp(bg.el).getAttribute('src')).toBe(waving);
   });
 });

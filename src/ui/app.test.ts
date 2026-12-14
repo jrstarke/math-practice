@@ -1099,6 +1099,23 @@ describe("Robo's world", () => {
       expect(moveInEl(s)).toBeNull();
     });
 
+    test('two picks owed with a vacant house: the first pick closing does not open the move-in; the second pick comes first', () => {
+      const s = setup(1, standing, owed({ items: [house(80)], offer: ['house', 'tree', 'lake'] }, 6));
+      answerRight(s);
+      place(s, 'house', 200, 300);
+      s.advance(2500);
+      expect(pick(s)).toBeNull();
+      expect(moveInEl(s)).toBeNull(); // another pick is owed: it waits for her next right answer
+      answerRight(s);
+      s.advance(3000); // a level-up kick may play first
+      expect(pick(s)).not.toBeNull();
+      expect(moveInEl(s)).toBeNull();
+      place(s, kinds(s)[0]!, 60, 300);
+      s.advance(2500);
+      expect(pick(s)).toBeNull();
+      expect(s.root.querySelectorAll('[data-role="movein"]')).toHaveLength(1);
+    });
+
     test('a save from before friends (houses, no friend fields) gets the move-in on its first right answer', () => {
       const old = JSON.parse(JSON.stringify(housed([house(135), { kind: 'tree', area: 0, x: 60, y: 200 }]))) as Progress;
       const s = setup(1, standing, old);

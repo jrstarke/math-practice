@@ -6,6 +6,9 @@ import { GROUND, SKY_LOW, SKY_TOP, sceneExtent, sceneSvg, svgDataUri } from './s
 
 const px = (n: number) => `${n}px`;
 
+/** The sharp layer's opacity fade (`.world-sharp` in world.css: 0.5s) plus a little margin: the settle redraw waits it out. */
+export const FADE_OUT_MS = 550;
+
 /**
  * Her world behind the math: blurred once into a picture (the blur is inside the SVG, never a live CSS filter) on its
  * own layer, still, under a light veil. Behind `.app`, decorative and never in the way of a tap.
@@ -24,6 +27,11 @@ export function createWorldBackground(): { el: HTMLElement; update(items: WorldI
   let focused = false;
   let waving = false;
   let sharpKey = '';
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function cancelSettle(): void {
+    if (settleTimer !== null) { clearTimeout(settleTimer); settleTimer = null; }
+  }
 
   function layout(): void {
     const box = worldFrame(window.innerWidth, window.innerHeight);
@@ -43,9 +51,11 @@ export function createWorldBackground(): { el: HTMLElement; update(items: WorldI
     const next = JSON.stringify([items, extent]);
     if (next === key) return;
     key = next;
+    const settling = settleTimer !== null;
+    cancelSettle(); // this redraw settles the sharp picture anyway
     img.src = svgDataUri(sceneSvg(items, { blur: 2, extent, friends: 'none' }));
     root.dataset.rev = String(++rev);
-    drawSharp();
+    drawSharp(settling);
   }
 
   /** Only once she has asked for focus (and then whenever the world changes), so the math never pays for it. */
@@ -63,8 +73,12 @@ export function createWorldBackground(): { el: HTMLElement; update(items: WorldI
     focused = on;
     const was = waving;
     waving = on && wave;
+    cancelSettle();
     root.toggleAttribute('data-focus', on);
-    drawSharp(was && !waving); // leaving a wave: the hidden picture stops animating
+    // Leaving a wave with the picture fading out: the hidden picture stops animating, but only once the fade-out is over (swapping it sooner would
+    // snap the friends from waving to standing in plain sight).
+    if (was && !on) settleTimer = setTimeout(() => { settleTimer = null; drawSharp(true); }, FADE_OUT_MS);
+    else drawSharp(was && !waving);
   }
 
   function update(next: WorldItem[]): void {
@@ -76,5 +90,5 @@ export function createWorldBackground(): { el: HTMLElement; update(items: WorldI
   window.addEventListener('resize', layout);
   layout();
 
-  return { el: root, update, focus, destroy: () => window.removeEventListener('resize', layout) };
+  return { el: root, update, focus, destroy: () => { cancelSettle(); window.removeEventListener('resize', layout); } };
 }

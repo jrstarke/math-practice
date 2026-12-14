@@ -356,10 +356,13 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     sound.robo();
   }
 
-  /** A pick or move-in is done: it closes, and a house still waiting for a friend (one just placed too) gets its prompt at once. */
+  /**
+   * A pick or move-in is done: it closes, and a house still waiting for a friend (one just placed too) gets its prompt at
+   * once. Unless another pick is still owed: that waits for her next right answer, where the pick comes before the move-in.
+   */
   function overlayDone() {
     closePick();
-    if (nextMoveIn(progress.world)) startMoveIn();
+    if (picksOwed(progress.day.practised, progress.world) <= 0 && nextMoveIn(progress.world)) startMoveIn();
   }
 
   function closePick() {
