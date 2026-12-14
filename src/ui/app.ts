@@ -12,7 +12,7 @@ import { NUMBER_SHARE } from '../core/sense';
 import { SHAPE_SHARE } from '../core/shapes';
 import { hintLimit, revealState, solve, type RevealState, type Step } from '../core/solver';
 import type { Problem } from '../core/types';
-import { makeOffer, pickCheer, picksOwed, placeItem } from '../core/world';
+import { makeOffer, moveIn, nextMoveIn, pickCheer, picksOwed, placeItem } from '../core/world';
 import type { ProgressStore } from '../storage';
 import { el } from './dom';
 import { shake } from './feedback';
@@ -32,6 +32,8 @@ import { createWorldBackground } from './world/background';
 import { createWorldFront } from './world/front';
 import { createSparkles, sparkleCircle, wantsSparkles } from './world/sparkles';
 import { isWorldMoment, worldMomentPlace } from './world/moment';
+import { prefersReducedMotion } from './world/friends';
+import { createMoveIn } from './world/movein';
 import { createPick } from './world/pick';
 import { createDebugPanel } from './debugPanel';
 
@@ -116,12 +118,12 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   let roboLayout = ''; // where the stage and controls were at the last measure
   let roboAway = false; // a walk, high five or kick is playing in standing mode
   let greeting = false; // Robo is saying hello at its spot
-  let pickPending = false; // a pick is owed and opens when the moment playing now ends
+  let pickPending = false; // a pick (or a move-in) is owed and opens when the moment playing now ends
   let worldMoment = false; // a celebration is playing in her world: the math is away (or sliding)
   let slidingBack = false; // the world moment has ended and the math is still sliding back (rects are still moving)
   let tapsReadyAt = -Infinity; // taps and keys are ignored until then (a world celebration just ended)
   let worldSnap = false; // end the world moment without the slide back (a rotation, or a pick covering the app)
-  let pickView: { el: HTMLElement; destroy(): void } | null = null;
+  let pickView: { el: HTMLElement; destroy(): void } | null = null; // the pick or the move-in, whichever is open
   let debugPanel: { el: HTMLElement; doCopy(): Promise<void> } | null = null; // the hidden progress panel (long-press on mute)
   let holdTimer: ReturnType<typeof setTimeout> | null = null;
   let lastCheer: string | null = null; // in memory: the pick's last cheer line, so it doesn't repeat
@@ -295,9 +297,13 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     }
   }
 
-  /** The pick: full screen over the app. Its offer is saved before it shows, so a reload never loses it. */
+  /**
+   * The pick: full screen over the app. Its offer is saved before it shows, so a reload never loses it. With no pick
+   * owed, the move-in opens instead (a pick owed together with a move-in comes first).
+   */
   function startPick() {
     if (pickView) return;
+    if (picksOwed(progress.day.practised, progress.world) <= 0) { startMoveIn(); return; }
     pickPending = true;
     let offer = progress.world.offer;
     if (!offer) {
@@ -316,13 +322,44 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
         store.save(progress);
         showWorld();
       },
-      onDone: closePick,
+      onDone: overlayDone,
     });
+    showOverlay(view);
+  }
+
+  /** The move-in: full screen over the app, for the oldest vacant house. Derived from the saved world (nothing to save first). */
+  function startMoveIn() {
+    if (pickView) return;
+    const next = nextMoveIn(progress.world);
+    if (!next) { pickPending = false; return; }
+    pickPending = true;
+    const view = createMoveIn({
+      items: progress.world.items,
+      house: next.house,
+      friends: next.friends,
+      onMovedIn: (friend) => {
+        sound.pop();
+        progress = { ...progress, world: moveIn(progress.world, next.house, friend) };
+        store.save(progress);
+        showWorld();
+      },
+      onDone: overlayDone,
+    });
+    showOverlay(view);
+  }
+
+  function showOverlay(view: { el: HTMLElement; destroy(): void }) {
     pickView = view; // before endMoment(), so it can't open a second one
     endMoment(); // any greeting or moment still playing
     robo.show(false);
     root.append(view.el);
     sound.robo();
+  }
+
+  /** A pick or move-in is done: it closes, and a house still waiting for a friend (one just placed too) gets its prompt at once. */
+  function overlayDone() {
+    closePick();
+    if (nextMoveIn(progress.world)) startMoveIn();
   }
 
   function closePick() {
@@ -388,7 +425,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     worldMoment = true;
     momentTimer = later(() => {
       appEl.setAttribute('data-world-moment', '');
-      bg.focus(true);
+      bg.focus(true, !prefersReducedMotion()); // the friends wave (still with Reduce Motion)
       robo.show(false);
       skipBtn.hidden = false;
       momentTimer = later(() => {
@@ -500,8 +537,11 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     return result;
   }
 
-  /** After the answer is recorded: a pick is owed on day 1 and every 3 days after (days 1, 4, 7, ...) that she hasn't spent yet. */
-  const pickOwed = () => picksOwed(progress.day.practised, progress.world) > 0;
+  /**
+   * After the answer is recorded: a pick is owed on day 1 and every 3 days after (days 1, 4, 7, ...) that she hasn't
+   * spent yet; a move-in while a house stands vacant and a friend has no home. Either opens like a pick.
+   */
+  const pickOwed = () => picksOwed(progress.day.practised, progress.world) > 0 || nextMoveIn(progress.world) !== null;
 
   function submit() {
     const right = Number(entry.answer) === answerOf(problem);

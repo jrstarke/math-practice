@@ -1016,6 +1016,153 @@ describe("Robo's world", () => {
     expect(pick(s)).toBeNull();
     expect(s.q('[data-role="world-bg"]')).toBeNull();
   });
+
+  describe('friends move in', () => {
+    const house = (x: number, friend?: 'beep' | 'boom' | 'room') =>
+      ({ kind: 'house' as const, area: 0, x, y: 250, ...(friend ? { friend } : {}) });
+    /** No pick owed (3 days practised, one pick used): only move-ins. */
+    const housed = (items: Progress['world']['items']) => owed({ items, picksUsed: 1 });
+    const moveInEl = (s: S) => s.q('[data-role="movein"]');
+    const friends = (s: S) => [...s.root.querySelectorAll<HTMLElement>('[data-role="movein-friend"]')].map(b => b.dataset.friend);
+    const moveIn = (s: S, friend: string) => {
+      down(s.q(`[data-role="movein-friend"][data-friend="${friend}"]`)!);
+      down(s.q('[data-role="movein-ok"]')!);
+    };
+
+    test('a vacant house and a right answer: the move-in opens, not a pick', () => {
+      const s = setup(1, standing, housed([house(135)]));
+      expect(moveInEl(s)).toBeNull();
+      answerRight(s);
+      expect(s.root.querySelectorAll('[data-role="movein"]')).toHaveLength(1);
+      expect(pick(s)).toBeNull();
+      expect(friends(s)).toEqual(['beep', 'boom', 'room']);
+      expect(robo(s).hidden).toBe(true);
+    });
+
+    test('OK on Beep: saved in that house, pops, cheers, then closes when no more are owed', () => {
+      const s = setup(1, standing, housed([{ kind: 'tree', area: 0, x: 60, y: 200 }, house(135)]));
+      answerRight(s);
+      expect(s.sound.pop).not.toHaveBeenCalled();
+      moveIn(s, 'beep');
+      expect(s.sound.pop).toHaveBeenCalledTimes(1);
+      expect(s.saved.at(-1)!.world.items).toEqual([{ kind: 'tree', area: 0, x: 60, y: 200 }, house(135, 'beep')]);
+      expect(s.saved.at(-1)!.world.picksUsed).toBe(1);
+      expect(moveInEl(s)).not.toBeNull(); // the cheer
+      s.advance(2500); // PICK_CHEER_MS
+      expect(moveInEl(s)).toBeNull();
+      expect(robo(s).hidden).toBe(false);
+      answerRight(s);
+      s.advance(5000);
+      expect(moveInEl(s)).toBeNull(); // two friends left, but no vacant house
+    });
+
+    test('two vacant houses: two prompts in a row, the oldest first, the second offering the two left', () => {
+      const s = setup(1, standing, housed([house(80), house(190)]));
+      answerRight(s);
+      expect(friends(s)).toEqual(['beep', 'boom', 'room']);
+      moveIn(s, 'boom');
+      expect(s.saved.at(-1)!.world.items).toEqual([house(80, 'boom'), house(190)]);
+      s.advance(2500);
+      expect(s.root.querySelectorAll('[data-role="movein"]')).toHaveLength(1);
+      expect(friends(s)).toEqual(['beep', 'room']);
+      moveIn(s, 'room');
+      expect(s.saved.at(-1)!.world.items).toEqual([house(80, 'boom'), house(190, 'room')]);
+      s.advance(2500);
+      expect(moveInEl(s)).toBeNull();
+      expect(robo(s).hidden).toBe(false);
+    });
+
+    test('all three housed: no prompt on a right answer, even with a vacant house', () => {
+      const s = setup(1, standing, housed([house(40, 'beep'), house(100, 'boom'), house(160, 'room'), house(220)]));
+      answerRight(s);
+      s.advance(5000);
+      expect(moveInEl(s)).toBeNull();
+      expect(pick(s)).toBeNull();
+    });
+
+    test('a pick owed with a move-in: the pick first, then placing a house opens the move-in for the new one too', () => {
+      const s = setup(1, standing, owed({ items: [house(80)], offer: ['house', 'tree', 'lake'] }));
+      answerRight(s);
+      expect(pick(s)).not.toBeNull();
+      expect(moveInEl(s)).toBeNull();
+      place(s, 'house', 200, 300);
+      s.advance(2500);
+      expect(pick(s)).toBeNull();
+      expect(s.root.querySelectorAll('[data-role="movein"]')).toHaveLength(1);
+      moveIn(s, 'beep');
+      expect(s.saved.at(-1)!.world.items[0]).toEqual(house(80, 'beep')); // the oldest house first
+      s.advance(2500);
+      expect(friends(s)).toEqual(['boom', 'room']); // then the one she just placed
+      moveIn(s, 'room');
+      expect(s.saved.at(-1)!.world.items[1]).toMatchObject({ kind: 'house', x: 200, y: 300, friend: 'room' });
+      s.advance(2500);
+      expect(moveInEl(s)).toBeNull();
+    });
+
+    test('a save from before friends (houses, no friend fields) gets the move-in on its first right answer', () => {
+      const old = JSON.parse(JSON.stringify(housed([house(135), { kind: 'tree', area: 0, x: 60, y: 200 }]))) as Progress;
+      const s = setup(1, standing, old);
+      answerRight(s);
+      expect(moveInEl(s)).not.toBeNull();
+    });
+
+    for (const action of ['pass', 'hint'] as const) {
+      test(`${action} never opens the move-in; her next right answer does`, () => {
+        const s = setup(1, standing, housed([house(135)]));
+        s.tap(`[data-action="${action}"]`);
+        s.advance(20_000);
+        expect(moveInEl(s)).toBeNull();
+        if (action === 'pass') { s.tap('[data-action="next"]'); s.advance(1000); }
+        answerRight(s);
+        expect(moveInEl(s)).not.toBeNull();
+      });
+    }
+
+    test('a world celebration with a friend housed: friends wave in the sharp picture, and not with Reduce Motion', () => {
+      const at39 = (): Progress => ({ ...housed([house(135, 'beep')]), total: 39 });
+      const sharp = (s: S) => decodeURIComponent(s.q('[data-role="world-sharp"]')!.getAttribute('src') ?? '');
+      const s = setup(1, { ...standing, roboRng: () => 0 }, at39());
+      answerRight(s);
+      s.advance(WORLD_DELAY_MS + SLIDE_MS);
+      expect(s.q('.app')!.hasAttribute('data-world-moment')).toBe(true);
+      expect(sharp(s)).toContain('animation-delay');
+      s.app.destroy();
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q }));
+      const still = setup(1, { ...standing, roboRng: () => 0 }, at39());
+      answerRight(still);
+      still.advance(WORLD_DELAY_MS + SLIDE_MS);
+      vi.unstubAllGlobals();
+      expect(still.q('.app')!.hasAttribute('data-world-moment')).toBe(true);
+      expect(sharp(still)).toContain('data-friend="beep"'); // standing, still
+      expect(sharp(still)).not.toContain('animation-delay');
+    });
+
+    test('held back behind a playing moment like a pick: the day moment plays first', () => {
+      const s = setup(1, standing, { ...housed([house(135)]), day: { date: today, right: 9, days: 5, lastDone: yesterday, practised: 2 } });
+      answerRight(s);
+      expect(moveInEl(s)).toBeNull();
+      s.advance(WORLD_DELAY_MS + SLIDE_MS); // the day streak plays in her world
+      expect(s.q('[data-moment]')).not.toBeNull();
+      expect(moveInEl(s)).toBeNull();
+      s.advance(10_000);
+      expect(s.root.querySelectorAll('[data-role="movein"]')).toHaveLength(1);
+    });
+
+    test('a reload with the move-in open offers the same house again', () => {
+      const s = setup(1, standing, housed([house(80), house(190)]));
+      answerRight(s);
+      expect(moveInEl(s)).not.toBeNull();
+      const saved = s.saved.at(-1)!;
+      s.app.destroy();
+      const again = setup(1, standing, saved);
+      expect(moveInEl(again)).toBeNull();
+      answerRight(again);
+      again.advance(5000); // a moment this answer brings (an unlock kick) plays first
+      expect(friends(again)).toEqual(['beep', 'boom', 'room']);
+      moveIn(again, 'beep');
+      expect(again.saved.at(-1)!.world.items).toEqual([house(80, 'beep'), house(190)]);
+    });
+  });
 });
 
 describe("Robo's world celebrations", () => {
