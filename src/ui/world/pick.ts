@@ -1,12 +1,12 @@
 import './world.css';
 import {
-  AREA_H, AREA_W, HORIZON_Y, PLACE_PROMPT, pickPrompt, snapPlacement, zoneOf, type WorldItem, type WorldKind,
+  AREA_H, AREA_W, PLACE_PROMPT, pickPrompt, snapPlacement, zoneOf, type WorldItem, type WorldKind,
 } from '../../core/world';
 import { el } from '../dom';
 import { createFigure, setFigure } from '../robo/drawing';
-import { worldFrame } from './frame';
 import { KIND_NAMES, drawKind } from './kinds';
-import { GROUND, SKY_LOW, SKY_TOP, itemScale, sceneExtent, sceneSvg, svgDataUri } from './scene';
+import { itemScale } from './scene';
+import { createWorldStage } from './stage';
 
 export const PICK_CHEER_MS = 2500;
 
@@ -29,15 +29,8 @@ const px = (n: number) => `${n}px`;
 
 /** The pick: her world full screen, three kinds to choose from, tap where it goes, OK. */
 export function createPick(deps: PickDeps): { el: HTMLElement; destroy(): void } {
-  const scene = el('img', { class: 'pick-scene', alt: '', draggable: 'false' });
-  let placed: WorldItem | null = null; // her new thing, once OK is pressed
-  let sceneExt = { x0: 0, x1: AREA_W };
-  const drawScene = () => { scene.src = svgDataUri(sceneSvg(placed ? [...deps.items, placed] : deps.items, { extent: sceneExt })); };
-  const overlay = document.createElementNS(SVG_NS, 'svg');
-  overlay.setAttribute('class', 'pick-overlay');
-  overlay.setAttribute('viewBox', `0 0 ${AREA_W} ${AREA_H}`);
-  const frame = el('div', { class: 'pick-frame', 'data-role': 'pick-frame' }, scene, overlay);
-  const shade = el('div', { class: 'pick-shade' });
+  const stage = createWorldStage(deps.items, 'stand');
+  const { frame, overlay, shade } = stage;
 
   const figure = createFigure();
   setFigure(figure, { light: 'off', mouth: 'flat', look: 'front', arms: 'down' });
@@ -58,13 +51,12 @@ export function createPick(deps: PickDeps): { el: HTMLElement; destroy(): void }
   const bottom = el('div', { class: 'pick-bottom' }, robo, tray);
 
   const root = el('div', { class: 'pick', 'data-role': 'pick', role: 'dialog', 'aria-label': 'Add something to your world' },
-    frame, shade, bottom);
+    stage.el, bottom);
 
   let kind: WorldKind | null = null;
   let spot: { x: number; y: number } | null = null;
   let locked = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let box = worldFrame(window.innerWidth, window.innerHeight);
 
   function drawGhost(): void {
     overlay.innerHTML = '';
@@ -85,6 +77,7 @@ export function createPick(deps: PickDeps): { el: HTMLElement; destroy(): void }
     shade.innerHTML = '';
     if (!kind || locked) return;
     const z = zoneOf(kind);
+    const box = stage.box();
     const sx = box.width / AREA_W, sy = box.height / AREA_H;
     const l = box.left + z.x0 * sx, r = box.left + z.x1 * sx, t = box.top + z.y0 * sy, b = box.top + z.y1 * sy;
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -100,21 +93,6 @@ export function createPick(deps: PickDeps): { el: HTMLElement; destroy(): void }
       rect('pick-dim', r, t, vw - r, b - t),
       rect('pick-zone', l, t, r - l, b - t),
     );
-  }
-
-  function layout(): void {
-    // The shared frame: the world above the tray strip, standing on it, exactly as it is behind the math.
-    box = worldFrame(window.innerWidth, window.innerHeight);
-    Object.assign(frame.style, { left: px(box.left), top: px(box.top), width: px(box.width), height: px(box.height) });
-    // The picture is wider than the frame: sky, ground and hills run to the screen's edges, the area sits in the middle.
-    const s = sceneExtent(box.left, box.width, window.innerWidth);
-    Object.assign(scene.style, { left: px(s.left), width: px(s.width) });
-    if (s.extent.x0 !== sceneExt.x0 || s.extent.x1 !== sceneExt.x1) { sceneExt = s.extent; drawScene(); }
-    const horizon = box.top + box.height * HORIZON_Y / AREA_H;
-    // Flat sky above the frame, the frame's own sky gradient beside it (no seam in landscape), flat ground below.
-    root.style.background = `linear-gradient(to bottom, ${SKY_TOP} 0px, ${SKY_TOP} ${px(box.top)}, `
-      + `${SKY_LOW} ${px(horizon)}, ${GROUND} ${px(horizon)}, ${GROUND} 100%)`;
-    drawShade();
   }
 
   function choose(next: WorldKind): void {
@@ -146,8 +124,7 @@ export function createPick(deps: PickDeps): { el: HTMLElement; destroy(): void }
     okButton.disabled = true;
     shade.innerHTML = '';
     overlay.innerHTML = '';
-    placed = item;
-    drawScene();
+    stage.setItems([...deps.items, item]);
     frame.dataset.placed = kind;
     setFigure(figure, { light: 'green', mouth: 'smile', arms: 'up' });
     words.textContent = deps.cheer();
@@ -168,14 +145,14 @@ export function createPick(deps: PickDeps): { el: HTMLElement; destroy(): void }
   }
 
   root.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('resize', layout);
-  layout();
+  stage.onLayout(drawShade);
+  drawShade();
 
   return {
     el: root,
     destroy() {
       root.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('resize', layout);
+      stage.destroy();
       if (timer) clearTimeout(timer);
       timer = null;
     },
