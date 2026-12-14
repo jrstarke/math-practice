@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { createWorldStage } from './stage';
 import { worldFrame } from './frame';
+import { sceneExtent } from './scene';
+import { AREA_W } from '../../core/world';
 
 beforeEach(() => { document.body.innerHTML = ''; });
 
@@ -37,4 +39,14 @@ test('a window resize calls onLayout; destroy stops listening', () => {
   s.destroy();
   window.dispatchEvent(new Event('resize'));
   expect(fn).toHaveBeenCalledTimes(1);
+});
+
+test('the scene picture is drawn at once, even where the picture spans just the area', () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+  const b = worldFrame(390, 844);
+  expect(sceneExtent(b.left, b.width, 390).extent).toEqual({ x0: 0, x1: AREA_W });
+  const s = createWorldStage([{ kind: 'tree', area: 0, x: 100, y: 200 }], 'stand');
+  expect(s.frame.querySelector('img')!.getAttribute('src')).toContain('data:image/svg+xml');
+  s.destroy();
 });
