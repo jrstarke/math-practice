@@ -114,3 +114,24 @@
     depth where Robo's box (y - robotUnits(y)..y) shares a height with a friend's (+1 unit), because the conga and the 20-star walk cross
     the whole screen at that depth. Worlds with no friends keep the same lane/spot (pinned by a test). If no clear depth exists (friends
     spread over every band), the least-bad one is used and he may still cross one.
+- 2026-12-15: Mental-strategy hints (branch feat/strategy-hints; spec docs/superpowers/specs/2026-12-15-mental-strategy-hints-design.md,
+  plan docs/superpowers/plans/2026-12-15-mental-strategy-hints.md):
+  - **Only add/subtract levels 1-2, plain facts** (no shape/block form/sense): `additionModule.solve` / `subtractionModule.solve` call
+    `solveStrategy` (src/core/operations/strategyHints.ts) when `p.level <= 2`. Levels 3+ keep their column carry/borrow hints unchanged;
+    shapes, blocks and number sense keep their own hints. No new problems, no ladder or progress change (stays v12).
+  - **The rules** (user-approved): add sum <= 10: count on from the bigger number; a = b says "a double". Add 11-18: |a - b| <= 1 is a
+    double / near double (6 + 7 = 6 + 6, then 1 more); everything else makes 10 by topping up the bigger addend with the smaller (8 + 5: 2
+    make 10, 3 left). Subtract a <= 10: count up ("what do I add to b to get a?"). Subtract 11-18: down through 10 (13 - 6: take 3 to get
+    to 10, then 3 more). The problem's a/b order is kept in the text; subtraction uses U+2212.
+  - **Hints stop one step short**: 2 hints (3 for make 10 and down through 10), then a `passOnly` step that carries the answer's ghosts
+    (digitsOf, as shapeHints) and the last frame; no earlier step has ghosts or says the answer.
+  - **The ten-frame**: `Step.frame?: FrameState` ({ frames: FrameCell[][] }, each frame exactly 10 cells), merged by revealState like
+    `picture`, drawn by renderFrames (pictureView.ts) as `.picture.frames > .frame > .cell` into the shared picture host, fitted by
+    fitPicture. Cell meanings: 'a' first number (accent/orange), 'b' second (green), 'ring' a dashed slot to count into (count up), 'gone'
+    taken away (faded grey with a cross, either colour), 'empty' a plain slot. Level 2 shows a second frame for the teens. Nothing animates:
+    the frame only changes state between hints (Reduce Motion safe).
+  - **Layout (Task 4, from the Playwright check)**: the frame's cell CSS is scoped `.frame > .cell` (a bare `.cell` rule had given every
+    digit box of every problem a border). A fact whose steps have frames sets `data-frames` on .problem-area at the problem's start, and the
+    column problem then gives up to 64px of its height to the frames (never dropping its cell below 42px), so frames are countable (17.8px
+    cells on ip15, 21.9px on her iPad with tabs, 33.6px where there was room) and the problem never resizes when a hint shows. Cost: at
+    levels 1-2 the problem is drawn smaller where height is tight (ip15 cell 57 -> 41px, ipad102-p-tab 77 -> 70px; ipad102-p unchanged).

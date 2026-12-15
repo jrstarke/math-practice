@@ -145,7 +145,9 @@ const BLOCKS_ONLY = !!process.env.BLOCKS_ONLY;
 const NUMBERS_ONLY = !!process.env.NUMBERS_ONLY;
 // FRIENDS_ONLY=1 runs just the friends flow (the very last one).
 const FRIENDS_ONLY = !!process.env.FRIENDS_ONLY;
-for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : LEVELS) {
+// STRATEGY_ONLY=1 runs just the mental-strategy hints flow (ten-frames; the last one).
+const STRATEGY_ONLY = !!process.env.STRATEGY_ONLY;
+for (const level of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || STRATEGY_ONLY ? [] : LEVELS) {
   const progress = progressFor(level);
   for (const [name, w, h] of views) {
     for (const tip of [false, true]) {
@@ -299,7 +301,7 @@ const momentCheck = page => page.evaluate(() => {
   return issues;
 });
 
-for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : views) {
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || STRATEGY_ONLY ? [] : views) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/robo-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -398,7 +400,7 @@ for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_O
 // ---- Short lane: every celebration on the dev preview with a 56 px lane (the smallest momentSize gives), every
 // animation stepped through 5%..95%: slots, balls, goal and (in scenes that don't rotate them) robots' drawn bodies
 // stay inside the lane. The words are left out: their 3-line box is taller than a 56 px lane (a known, older issue).
-if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY && !NUMBERS_ONLY && !FRIENDS_ONLY) {
+if (!WORLD_ONLY && !SHAPES_ONLY && !BLOCKS_ONLY && !NUMBERS_ONLY && !FRIENDS_ONLY && !STRATEGY_ONLY) {
   const scenes = ['high-five', 'jump-together', 'pass', 'dance', 'tower', 'keepy-uppy', 'light-show', 'header', 'cartwheel',
     ...['walk', 'walk-friend', 'dribble', 'hop', 'stop-wave', 'ball-ride', 'cartwheel'].map(x => `stars-${x}`), 'conga-2', 'conga-10'];
   const ROTATING = ['cartwheel', 'dance', 'light-show', 'ball-ride', 'header'];
@@ -537,7 +539,7 @@ const smallRoboCheck = ([items, moment, rm]) => {
   return { out, stats: { hMax, raw: +raw.toFixed(1), door: +door.toFixed(1), floored, feetY: Math.round(feetY), covers: Math.max(0, ...covers) } };
 };
 
-for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || STRATEGY_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/world-${name}-${state}${RM ? '-rm' : ''}.png` });
@@ -738,7 +740,7 @@ const SCALE_MOMENTS = [
   ['conga', 99, '', 'conga', { right: 0, days: 3, practised: 3 }],
   ['day', 41, '', 'day', { right: 9, days: 2, practised: 2 }],
 ];
-for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
+for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || STRATEGY_ONLY ? [] : views.filter(([n]) => SCALE_VIEWS.includes(n))) {
   const issues = new Set();
   const stats = [];
   for (const [wname, items] of Object.entries(SCALE_WORLDS)) {
@@ -820,7 +822,7 @@ const blankCheck = ([stage, op, tables]) => {
   return out;
 };
 const shapesSeen = {};
-for (const op of WORLD_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || STRATEGY_ONLY ? [] : SHAPE_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -1001,7 +1003,7 @@ const wrongCheck = value => {
 };
 const tapChoice = (page, v) => page.dispatchEvent(`[data-role="choice"][data-value="${v}"]`, 'pointerdown');
 
-for (const op of WORLD_ONLY || SHAPES_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || process.env.ROBO_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const op of WORLD_ONLY || SHAPES_ONLY || NUMBERS_ONLY || FRIENDS_ONLY || process.env.ROBO_ONLY || STRATEGY_ONLY ? [] : BLOCK_OPS) for (const [name, w, h] of views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const tag0 = op === '+' ? '' : 'sub-';
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -1278,7 +1280,7 @@ const renderWide = (page, [row, answer, style]) => page.evaluate(async ([row, an
   await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
 }, [row, answer, style]);
 
-for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || FRIENDS_ONLY || process.env.ROBO_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || FRIENDS_ONLY || process.env.ROBO_ONLY || STRATEGY_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const seen = {}, fonts = {};
@@ -1481,7 +1483,7 @@ const overlapNames = ({ friends, robo }) => friends.flatMap(f => robo.flatMap(r 
   const ow = Math.min(r.right, f.right) - Math.max(r.left, f.left), oh = Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top);
   return ow > 1 && oh > 1 ? [`${f.name} ${Math.round(ow)}x${Math.round(oh)} feet${r.bottom >= f.bottom ? '+' : ''}${Math.round(r.bottom - f.bottom)}`] : [];
 }));
-for (const [name, w, h] of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
+for (const [name, w, h] of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || STRATEGY_ONLY ? [] : views.filter(([n]) => WORLD_VIEWS.includes(n))) {
   const issues = new Set();
   const notes = [];
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
@@ -1630,6 +1632,171 @@ for (const [name, w, h] of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY ||
   const list = [...issues];
   console.log(`friends-${name}`.padEnd(22), ok ? 'ok' : 'FAIL', ok ? '' : '\n    ' + list.slice(0, 12).join('\n    ') + (list.length > 12 ? `\n    …+${list.length - 12}` : ''));
   console.log('    ' + notes.join('\n    '));
+}
+
+// ---- Mental-strategy hints (2026-12-15), per view in WORLD_VIEWS. Add/subtract levels 1-2 hint with a ten-frame picture
+// (src/core/operations/strategyHints.ts; renderFrames draws .picture.frames > .frame > .cell into the picture host). Fixtures: the op at
+// level 1 or 2 (subtraction also unlocks addition at level 9, its problems skipped), welcome null, a world (WORLD_ITEMS, nothing owed)
+// so the card and Robo-with-a-world are checked too, ?shapeShare=0 (withShare adds blockShare/numberShare=0). The fact is random, so seeds
+// are opened until every strategy branch has STRATEGY_SEEDS problems (default 1): add L1 count-on (on) and double (dbl), add L2 near-double
+// (near) and make-10 (ten), sub L1 count-up (up), sub L2 down through 10 (down). Per problem: fresh, each Hint until the button says
+// "That's every hint!" (2 or 3 per branch), rotated mid-hint and back (after hint 1), Pass, passed, then Next (the frames are gone).
+// Each state runs measure() plus strategyCheck: frames inside the picture host and the viewport, 1-2 frames of exactly 10 cells, no
+// frame over the problem / bubble / controls / pad / message, Robo (and his bubble) over no frame, cells >= 12px on the iPads (ip15's
+// smallest printed), the card hugs union(problem anchor, picture) +-14px (CARD_PAD), the problem's digit boxes have no border (the
+// frame's .cell style once leaked onto them); RM=1: nothing animates in the picture. shortCheck after each hint, and no hint before Pass
+// says "= <answer>". Screenshots out/strategy-<view>-<add|sub>-L<level>-<branch>-<state>.png (first problem per branch).
+const STRATEGY_SEEDS = +(process.env.STRATEGY_SEEDS ?? 1);
+const STRATEGY_CASES = [['+', 1, ['on', 'dbl']], ['+', 2, ['near', 'ten']], ['-', 1, ['up']], ['-', 2, ['down']]];
+const STRATEGY_HINTS = { on: 2, dbl: 2, near: 2, ten: 3, up: 2, down: 3 };
+const branchOf = (op, a, b) => op === '+'
+  ? (a + b <= 10 ? (a === b ? 'dbl' : 'on') : Math.abs(a - b) <= 1 ? 'near' : 'ten')
+  : (a <= 10 ? 'up' : 'down');
+const strategyFixture = (op, level) => ({ ...progressFor(1), unlocked: op === '+' ? ['addition'] : ['addition', 'subtraction'], welcome: null, total: 41,
+  addition: { level: op === '+' ? level : 9, window: [], calibrationLeft: 0 }, subtraction: { level, window: [], calibrationLeft: 0 },
+  day: { date: TODAY, right: 0, days: 3, lastDone: YESTERDAY, practised: 3 }, world: { items: WORLD_ITEMS, picksUsed: 1, offer: null } });
+const factNow = page => page.evaluate(() => {
+  const t = s => document.querySelector(s)?.textContent ?? '';
+  const sign = t('[data-role="op"]').trim();
+  return { op: sign === '+' ? '+' : sign === '−' ? '-' : sign, a: +t('[data-role="top"]').replace(/\D/g, ''), b: +t('[data-role="bottom"]').replace(/\D/g, '') };
+});
+const strategyCheck = ([want, minCell]) => {
+  const out = [];
+  const r = s => document.querySelector(s)?.getBoundingClientRect();
+  const hit = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+  const host = document.querySelector('[data-role="picture"]');
+  // The problem's digit boxes are .cell too: none may pick up the frame's cell border.
+  for (const c of document.querySelectorAll('.problem .cell:not(.scratch)')) if (getComputedStyle(c).borderTopStyle !== 'none') { out.push(`a digit box has a ${getComputedStyle(c).borderTopStyle} border`); break; }
+  const frames = [...document.querySelectorAll('[data-role="picture"] > .picture.frames > .frame')];
+  if (!want) { if (host.childElementCount) out.push('a picture with no hint'); return { out }; }
+  if (!frames.length) return { out: ['no ten-frame'] };
+  if (frames.length > 2) out.push(`${frames.length} frames`);
+  const hr = host.getBoundingClientRect();
+  const view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const bubEl = document.querySelector('[data-role="bubble"]');
+  const others = [['problem', r('.problem')], ['bubble', bubEl.classList.contains('empty') ? null : bubEl.getBoundingClientRect()],
+    ['controls', r('.controls')], ['pad', r('.pad')], ['message', document.querySelector('[data-role="message"]').textContent ? r('[data-role="message"]') : null]];
+  const roboEl = document.querySelector('[data-role="robo"]');
+  const roboOn = roboEl && !roboEl.hidden && !roboEl.hasAttribute('data-away');
+  const said = document.querySelector('[data-role="robo-bubble"]');
+  const robo = roboOn ? [['Robo', roboEl.getBoundingClientRect()], ["Robo's bubble", said && !said.classList.contains('empty') ? said.getBoundingClientRect() : null]] : [];
+  let cellMin = Infinity;
+  const kinds = [];
+  for (const [i, f] of frames.entries()) {
+    const fr = f.getBoundingClientRect();
+    const cells = [...f.children].filter(c => c.classList.contains('cell'));
+    if (cells.length !== 10 || f.childElementCount !== 10) out.push(`frame ${i} has ${cells.length} cells`);
+    if (!inside(fr, hr)) out.push(`frame ${i} outside the picture host (${Math.round(fr.left - hr.left)},${Math.round(fr.top - hr.top)},${Math.round(hr.right - fr.right)},${Math.round(hr.bottom - fr.bottom)})`);
+    if (!inside(fr, view)) out.push(`frame ${i} off-screen`);
+    for (const [n, b] of [...others, ...robo]) if (hit(fr, b)) out.push(`frame ${i} under/over ${n}`);
+    for (const c of cells) {
+      const cr = c.getBoundingClientRect();
+      cellMin = Math.min(cellMin, cr.width, cr.height);
+      if (!inside(cr, fr)) out.push(`a cell outside frame ${i}`);
+    }
+    kinds.push(cells.map(c => [...c.classList].find(k => k.startsWith('cell-'))?.slice(5) ?? '?').join(''));
+  }
+  if (cellMin < minCell) out.push(`cells ${cellMin.toFixed(1)}px < ${minCell}`);
+  // The card hugs the problem and the picture, CARD_PAD (14px) round (app.ts fitCard).
+  const card = r('[data-role="world-card"]');
+  if (!document.querySelector('.app').hasAttribute('data-world')) out.push('no world');
+  else {
+    const a = r('.problem-anchor');
+    const u = { left: Math.min(a.left, hr.left), top: Math.min(a.top, hr.top), right: Math.max(a.right, hr.right), bottom: Math.max(a.bottom, hr.bottom) };
+    const d = [card.left - (u.left - 14), card.top - (u.top - 14), (u.right + 14) - card.right, (u.bottom + 14) - card.bottom];
+    if (d.some(x => Math.abs(x) > 1.5)) out.push(`card off by ${d.map(Math.round).join(',')}`);
+    for (const [i, f] of frames.entries()) if (!inside(f.getBoundingClientRect(), card)) out.push(`frame ${i} outside the card`);
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const moving = document.getAnimations().filter(x => host.contains(x.effect?.target));
+    if (moving.length) out.push(`the picture moves under Reduce Motion (${moving.length})`);
+  }
+  const framesBox = frames.map(f => f.getBoundingClientRect());
+  const fw = Math.max(...framesBox.map(b => b.right)) - Math.min(...framesBox.map(b => b.left));
+  return { out, cellMin, kinds: kinds.join('|'), hostW: hr.width, framesW: fw, cardW: card?.width ?? 0 };
+};
+// A VIEWS override runs it on every listed view (e.g. a phone narrower than ip15); the default is the four WORLD_VIEWS.
+const STRATEGY_VIEWS = process.env.VIEWS ? views.map(([n]) => n) : WORLD_VIEWS;
+const runStrategy = STRATEGY_ONLY || !(process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS_ONLY);
+for (const [name, w, h] of runStrategy ? views.filter(([n]) => STRATEGY_VIEWS.includes(n)) : []) {
+  const issues = new Set();
+  const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
+  const ipad = name.startsWith('ipad');
+  const minCell = ipad ? 12 : 0;
+  const seen = {}, cellMins = [], widths = [];
+  for (const [op, level, branches] of STRATEGY_CASES) {
+    const done = Object.fromEntries(branches.map(b => [b, 0]));
+    const facts = new Set();
+    for (let seed = 1; branches.some(b => done[b] < STRATEGY_SEEDS); seed++) {
+      if (seed > 150) { add(`${op}${level}`, [`only ${JSON.stringify(done)} after ${seed - 1} seeds`]); break; }
+      let { ctx, page, errors } = await open(name, w, h, strategyFixture(op, level), '?shapeShare=0', seed * 7919 + level * 13 + (op === '-' ? 104729 : 0));
+      const f = await factNow(page);
+      const branch = f.op === op ? branchOf(op, f.a, f.b) : null;
+      const key = `${f.a}${op}${f.b}`;
+      if (!branch || !branches.includes(branch) || done[branch] >= STRATEGY_SEEDS || facts.has(key)) { await ctx.close(); continue; }
+      facts.add(key);
+      const first = done[branch]++ === 0;
+      (seen[branch] ??= []).push(key);
+      const answer = op === '+' ? f.a + f.b : f.a - f.b;
+      const tagOf = s => `${key} ${branch} ${s}`;
+      const shot = state => first ? page.screenshot({ path: `${OUT}/strategy-${name}-${op === '+' ? 'add' : 'sub'}-L${level}-${branch}-${state.replace(/ /g, '-')}.png` }) : null;
+      const snap = async (state, want, expect = expectFor(name)) => {
+        add(tagOf(state), (await page.evaluate(measure, [undefined, expect])).issues);
+        const res = await page.evaluate(strategyCheck, [want, minCell]);
+        add(tagOf(state), res.out);
+        if (want && res.cellMin < Infinity) { cellMins.push(res.cellMin); widths.push(`${Math.round(res.framesW)}/${Math.round(res.hostW)}/${Math.round(res.cardW)}`); }
+        await shot(state);
+        return res;
+      };
+      await snap('fresh', false);
+      let hints = 0, kinds1 = null;
+      for (; hints < 6; hints++) {
+        if (await page.$eval('[data-action="hint"]', b => b.disabled)) break;
+        await page.dispatchEvent('[data-action="hint"]', 'pointerdown');
+        await page.waitForTimeout(400);
+        const res = await snap(`hint${hints + 1}`, true);
+        add(tagOf(`hint${hints + 1}`), await page.evaluate(shortCheck));
+        const said = await page.$eval('[data-role="bubble"]', e => e.textContent);
+        if (new RegExp(`=\\s*${answer}(?!\\d)`).test(said)) add(tagOf(`hint${hints + 1}`), [`a hint says the answer: "${said}"`]);
+        if (hints === 0) {
+          kinds1 = res.kinds;
+          await page.setViewportSize({ width: h, height: w });
+          await page.waitForTimeout(500);
+          const rot = await snap('rotated', true, null);
+          if (rot.kinds !== kinds1) add(tagOf('rotated'), [`frames changed ${kinds1} -> ${rot.kinds}`]);
+          await page.setViewportSize({ width: w, height: h });
+          await page.waitForTimeout(500);
+          const back = await snap('rotated back', true);
+          if (back.kinds !== kinds1) add(tagOf('rotated back'), [`frames changed ${kinds1} -> ${back.kinds}`]);
+        }
+      }
+      if (hints !== STRATEGY_HINTS[branch]) add(tagOf('hints'), [`${hints} hints, not ${STRATEGY_HINTS[branch]}`]);
+      const btn = await page.$eval('[data-action="hint"]', b => b.textContent);
+      if (!btn.includes("That's every hint!")) add(tagOf('hints'), [`the Hint button says "${btn}"`]);
+      await page.dispatchEvent('[data-action="pass"]', 'pointerdown');
+      await page.waitForTimeout(400);
+      await snap('passing', true);
+      for (let i = 0; i < 12 && !(await page.$('[data-action="next"]')); i++) await page.dispatchEvent('[data-role="bubble"]', 'pointerdown');
+      await page.waitForTimeout(300);
+      await snap('passed', true);
+      const ghosts = await page.$$eval('[data-role="ghosts"] .ghost, [data-role="answer"] .ghost', gs => gs.map(g => g.textContent).join(''));
+      if (ghosts !== String(answer)) add(tagOf('passed'), [`Pass showed "${ghosts}", not ${answer}`]);
+      if (await page.$('[data-action="next"]')) {
+        await page.dispatchEvent('[data-action="next"]', 'pointerdown');
+        await page.waitForTimeout(400);
+        if (await page.$eval('[data-role="picture"]', e => e.childElementCount)) add(tagOf('next'), ['the frames are still there after Next']);
+      } else add(tagOf('passed'), ['no Next button']);
+      add(tagOf('errors'), errors); await ctx.close();
+    }
+  }
+  for (const [, , branches] of STRATEGY_CASES) for (const b of branches) if (!seen[b]) issues.add(`branch ${b} never drawn [coverage]`);
+  const ok = issues.size === 0;
+  if (!ok) failures++;
+  const list = [...issues];
+  console.log(`strategy-${name}`.padEnd(22), ok ? 'ok' : 'FAIL', Object.entries(seen).map(([b, ks]) => `${b}:${ks.join(',')}`).join(' '),
+    `| cell ${cellMins.length ? `${Math.min(...cellMins).toFixed(1)}..${Math.max(...cellMins).toFixed(1)}` : '-'}px | frames/host/card px ${[...new Set(widths)].slice(0, 6).join(' ')}`,
+    ok ? '' : '\n    ' + list.slice(0, SHOW).join('\n    ') + (list.length > SHOW ? `\n    …+${list.length - SHOW}` : ''));
 }
 
 await browser.close();

@@ -125,6 +125,24 @@
      The older world/scale fixtures now house friends (WORLD_ITEMS' house: beep; scale bottom-house: beep; crowded: beep/boom/room), else a
      vacant house owes a move-in on the first right answer and the celebrations never play; the pick flow lets a friend move in when the
      pick placed a house.
+  13. Mental-strategy hints (2026-12-15): `STRATEGY_ONLY=1` runs just the strategy flow (the very last one; it also runs in the default full
+     run, and every other *_ONLY skips it; STRATEGY_ONLY skips all the others) on ipad102-p, ipad102-p-tab, ipad102-l-tab, ip15 (a VIEWS override runs
+     it on every listed view instead, e.g. se-tab or a 320px phone). Fixtures (progress v11 key, upgraded): the op at level 1 or 2, welcome null,
+     subtraction also unlocks addition at level 9 (its problems skipped), a world (WORLD_ITEMS, day 3 practised, picksUsed 1: nothing owed),
+     `?shapeShare=0` (withShare adds blockShare/numberShare=0). Facts are random: seeds are opened until each strategy branch has `STRATEGY_SEEDS`
+     problems (default 1, distinct facts): add L1 on (count on) / dbl (double), add L2 near (near double) / ten (make 10), sub L1 up (count up),
+     sub L2 down (down through 10); FAILs on a branch never drawn. Per problem: fresh (no picture), each Hint until the button says "That's every
+     hint!" (2 hints; ten and down 3), rotated after hint 1 and back (same cell kinds), Pass, passed (ghosts = the answer, frames still shown), Next
+     (picture cleared). Each state: measure() + strategyCheck (1-2 `.picture.frames > .frame`, each exactly 10 `.cell`, inside the picture host,
+     the viewport and the card; not over the problem, bubble, controls, pad, message; Robo and his bubble over no frame; cells >= 12px on ipad*
+     views; the card = union(.problem-anchor, picture host) +-14px within 1.5px; the problem's digit boxes have no border (a bare `.cell` frame rule
+     once leaked onto them); RM=1: no animation in the picture host) + shortCheck after each hint and no hint text "= <answer>". The line prints the
+     facts per branch, frame cell px (min..max) and frames/host/card widths. Screenshots out/strategy-<view>-<add|sub>-L<level>-<branch>-<state>.png
+     (first problem per branch). Runtime ~1.5 min per run for the four views at STRATEGY_SEEDS=1. Measured 2026-12-15 after the fixes: cells 33.6px
+     (ipad102-p, -l-tab), 21.9..33.6 (ipad102-p-tab), 17.8 (ip15). ip15-land 17.8. se-tab (375x553) and a 320x568 phone have no room at all
+     (VIEWS run FAILs: frames in a 0px host, clipped; those views already fail `cell 31<38` / `cell 34<38` with no picture; known, left).
+     STRATEGY_SEEDS=3 (also draws 5+5, 9+9, 7-7, 11-3) passes too. Note: the default full flow's per-level loop only measures ×/÷, and the Robo/world/friends fixtures carry a running multiplication
+     welcome, so before this flow nothing measured a ten-frame.
   - Robo poses/moments preview (dev only, not built): /robo-preview.html and /robo-preview.html?moment=walk|walk-friend|<level-up style>|stars-<20-star style>|conga-2|conga-5|conga-10|kick|day-1|day-3|day-7|day-12|welcome|peek|surprise|wrong|right|up (&size=68 for a short lane)
   - Gotchas: $PUBLISH_PORT may already be taken by another process — then Vite picks the next port (check dev.log) and the
     URL must match. Vite's file watcher can miss edits on the /workspace mount: if a run looks like old code,
