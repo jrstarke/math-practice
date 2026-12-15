@@ -335,14 +335,15 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   gap: calc(var(--picture-cell) * 0.05); padding: calc(var(--picture-cell) * 0.06);
   border: max(1.5px, calc(var(--picture-cell) * 0.036)) solid var(--muted); border-radius: calc(var(--picture-cell) * 0.1);
 }
-.cell {
-  box-sizing: border-box; border-radius: calc(var(--picture-cell) * 0.06);
+/* Scoped to .frame: the problem's digit boxes are .cell too, and a bare .cell rule here gave every one of them a border. */
+.frame > .cell {
+  border-radius: calc(var(--picture-cell) * 0.06);
   border: max(1px, calc(var(--picture-cell) * 0.025)) solid var(--muted);
 }
-.cell-a { background: var(--accent); border-color: var(--accent); }
-.cell-b { background: var(--good); border-color: var(--good); }
-.cell-ring { border-style: dashed; border-color: var(--ink); border-width: max(1.5px, calc(var(--picture-cell) * 0.036)); }
-.cell-gone {
+.frame > .cell-a { background: var(--accent); border-color: var(--accent); }
+.frame > .cell-b { background: var(--good); border-color: var(--good); }
+.frame > .cell-ring { border-style: dashed; border-color: var(--ink); border-width: max(1.5px, calc(var(--picture-cell) * 0.036)); }
+.frame > .cell-gone {
   opacity: 0.4; border-color: var(--muted);
   background:
     linear-gradient(to top right, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)),
