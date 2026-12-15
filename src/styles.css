@@ -114,6 +114,18 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
        above — the wrong, viewport-relative size instead of the actual room in .problem-area. */
     --picture-cell: var(--cell);
   }
+  /* A fact with ten-frame hints (app.ts sets data-frames from the problem's steps, before any hint): the column problem
+     gives up to 64px of its height to the frames' row from the start, never so much that its cell drops under 42px
+     (answer boxes >= 38px; on the smallest phones that leaves no room, as before). The budget is then the room really
+     left under the column problem (3.46 cells + 22px, the same sum as the --cell formula above). Without this, the
+     frames got the 1-40px the problem left over (3.7px cells on an iPhone 15, 13px on her iPad with tabs). */
+  .problem-area[data-frames] :is(.problem-anchor, .picture-host) {
+    --frames-room: min(64px, max(0px, 100cqh - var(--bubble-room) - 22px - 42px * 3.46));
+    --cell: min(84px, 100cqw / 5.8, (100cqh - var(--bubble-room) - 22px - var(--frames-room)) / 3.46);
+  }
+  .problem-area[data-frames] .picture-host {
+    --picture-budget: max(0px, calc(100cqh - var(--bubble-room) - var(--cell) * 3.46 - 22px));
+  }
 }
 .controls { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; align-self: center; }
 

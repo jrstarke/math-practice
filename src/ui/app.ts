@@ -514,6 +514,9 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };
     firstSubmitted = false;
     steps = solve(problem);
+    // A fact whose hints draw ten-frames keeps room for them under the problem from the start (styles.css), so the frames
+    // are big enough to count and the problem never shrinks when the first hint shows.
+    problemArea.toggleAttribute('data-frames', steps.some(s => s.frame));
     hintsShown = 0;
     wrongChoices = [];
     reveal = revealState(steps, 0);

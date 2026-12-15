@@ -48,6 +48,18 @@ test('a fact hint draws ten-frames and stops one step short of the answer', () =
   expect(ghostNumber(s)).toBe(ans);
 });
 
+test('a fact with ten-frame hints keeps room for them from the start (data-frames); a column-hint problem does not', () => {
+  const level2 = { level: 2, window: [], calibrationLeft: 10 };
+  const fact = setup(1, {}, { ...defaultProgress(), addition: level2 });
+  const area = (s: ReturnType<typeof setup>) => s.q('[data-role="problem-area"]')!;
+  expect(fact.q('[data-shape]')).toBeNull();
+  expect(area(fact).hasAttribute('data-frames')).toBe(true); // before any hint, so the problem never resizes
+  fact.tap('[data-action="hint"]');
+  expect(area(fact).hasAttribute('data-frames')).toBe(true);
+  const column = setup(1, {}, { ...defaultProgress(), addition: level6, subtraction: level6 });
+  expect(area(column).hasAttribute('data-frames')).toBe(false);
+});
+
 test('hint scratch values appear in the scratch boxes', () => {
   // Level 6 always carries (addition) or borrows (subtraction), so hints fill a scratch box.
   const s = setup(1, {}, { ...defaultProgress(), addition: level6, subtraction: level6 });
