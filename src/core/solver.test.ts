@@ -85,3 +85,13 @@ test('full reveal ghosts equal the answer at every level (property)', () => {
     }
   }
 });
+
+test('revealState keeps the latest frame', () => {
+  const F1 = { frames: [['a', 'a', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']] } as import('./operations/types').FrameState;
+  const F2 = { frames: [['a', 'a', 'b', 'ring', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']] } as import('./operations/types').FrameState;
+  const base = { column: null, text: '', scratch: {}, ghosts: [] };
+  const steps = [{ ...base, frame: F1 }, { ...base, frame: F2 }, { ...base }];
+  expect(revealState(steps, 1).frame).toBe(F1);
+  expect(revealState(steps, 2).frame).toBe(F2);
+  expect(revealState(steps, 3).frame).toBe(F2);
+});

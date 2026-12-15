@@ -28,6 +28,7 @@ export function revealState(steps: Step[], count: number): RevealState {
     if (s.dim !== undefined) state.dimmed.push(s.dim);
     if (s.solved) state.solved = true;
     if (s.picture) state.picture = s.picture;
+    if (s.frame) state.frame = s.frame;
   }
   return state;
 }

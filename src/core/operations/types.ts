@@ -3,12 +3,19 @@ import type { Rng } from '../rng';
 
 export type Ghost = { column: number; digit: number };
 
+/** Ten-frame cell: blue, orange, dashed outline "to count", crossed-out, blank. */
+export type FrameCell = 'a' | 'b' | 'ring' | 'gone' | 'empty';
+
+/** Each inner array is one frame of exactly 10 cells, row-major in 2 rows of 5. */
+export interface FrameState { frames: FrameCell[][] }
+
 export interface Step {
   column: number | null;
   text: string;
   scratch: Record<number, string>;
   ghosts: Ghost[];
   picture?: PictureState;
+  frame?: FrameState;
   passOnly?: boolean;
   /** A tap-choice value to dim. */
   dim?: number;
@@ -22,6 +29,7 @@ export interface RevealState {
   scratch: Record<number, string>;
   ghosts: Record<number, number>;
   picture?: PictureState;
+  frame?: FrameState;
   dimmed: number[];
   solved: boolean;
 }
