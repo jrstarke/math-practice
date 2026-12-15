@@ -29,12 +29,14 @@ test('make 10: 8 + 5', () => {
 
 test('near double 6 + 7 and double 6 + 6', () => {
   const s = solveStrategy(P('+', 6, 7, 2));
-  expect(s[0].text).toBe('6 + 7 is a double or almost: what is 6 + 6?');
+  expect(s[0].text).toBe('6 + 7 is almost a double: what is 6 + 6?');
   expect(s[1].text).toBe('6 + 6 = 12, and 7 is 1 more than 6. So add 1 more.');
   expect(s).toHaveLength(3);
   const d = solveStrategy(P('+', 6, 6, 2));
-  expect(d[0].text).toBe('6 + 6 is a double or almost: what is 6 + 6?');
-  expect(d[1].text).toBe('Double 6: count them all.');
+  expect(d[0].text).toBe('6 + 6 is a double: two groups of 6.');
+  expect(d[1].text).toBe('What is double 6? Count them all.');
+  for (const [x, y, t] of [[9, 9, '9 + 9 is a double: two groups of 9.'], [5, 6, '5 + 6 is almost a double: what is 5 + 5?'], [9, 8, '9 + 8 is almost a double: what is 8 + 8?']] as const)
+    expect(solveStrategy(P('+', x, y, 2))[0].text).toBe(t);
   const all = (st: typeof s, i: number, k: FrameCell) => st[i].frame!.frames.reduce((n, f) => n + count(f, k), 0);
   expect(all(s, 0, 'b')).toBe(6);
   expect(all(s, 1, 'b')).toBe(7);

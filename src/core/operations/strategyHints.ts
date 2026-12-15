@@ -41,9 +41,11 @@ function strategySteps(p: Problem): Step[] {
     if (Math.abs(a - b) <= 1) {
       const lo = small, hi = big;
       return [
-        hint(`${a} + ${b} is a double or almost: what is ${lo} + ${lo}?`, fs(...twoFrames(['a', lo], ['b', lo]))),
         a === b
-          ? hint(`Double ${lo}: count them all.`, fs(...twoFrames(['a', lo], ['b', lo])))
+          ? hint(`${a} + ${b} is a double: two groups of ${a}.`, fs(...twoFrames(['a', lo], ['b', lo])))
+          : hint(`${a} + ${b} is almost a double: what is ${lo} + ${lo}?`, fs(...twoFrames(['a', lo], ['b', lo]))),
+        a === b
+          ? hint(`What is double ${lo}? Count them all.`, fs(...twoFrames(['a', lo], ['b', lo])))
           : hint(`${lo} + ${lo} = ${2 * lo}, and ${hi} is 1 more than ${lo}. So add 1 more.`, fs(...twoFrames(['a', lo], ['b', lo + 1]))),
       ];
     }

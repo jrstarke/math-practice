@@ -3,7 +3,7 @@ import type { Rng } from '../rng';
 
 export type Ghost = { column: number; digit: number };
 
-/** Ten-frame cell: blue, orange, dashed outline "to count", crossed-out, blank. */
+/** Ten-frame cell: 'a' = first group colour (the blocks' orange accent), 'b' = second group colour (the blocks' green accent), dashed outline "to count", crossed-out, blank. */
 export type FrameCell = 'a' | 'b' | 'ring' | 'gone' | 'empty';
 
 /** Each inner array is one frame of exactly 10 cells, row-major in 2 rows of 5. */

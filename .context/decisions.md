@@ -127,7 +127,7 @@
     (digitsOf, as shapeHints) and the last frame; no earlier step has ghosts or says the answer.
   - **The ten-frame**: `Step.frame?: FrameState` ({ frames: FrameCell[][] }, each frame exactly 10 cells), merged by revealState like
     `picture`, drawn by renderFrames (pictureView.ts) as `.picture.frames > .frame > .cell` into the shared picture host, fitted by
-    fitPicture. Cell meanings: 'a' first number (accent/orange), 'b' second (green), 'ring' a dashed slot to count into (count up), 'gone'
+    fitPicture. Cell meanings: 'a' first group (accent/orange), 'b' second group (green); which number each is varies by strategy: count on and make 10 'a' is the bigger number, near double 'a' is the smaller, count up 'a' is b, down through 10 'a' is the ten, 'ring' a dashed slot to count into (count up), 'gone'
     taken away (faded grey with a cross, either colour), 'empty' a plain slot. Level 2 shows a second frame for the teens. Nothing animates:
     the frame only changes state between hints (Reduce Motion safe).
   - **Layout (Task 4, from the Playwright check)**: the frame's cell CSS is scoped `.frame > .cell` (a bare `.cell` rule had given every

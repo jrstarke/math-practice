@@ -141,8 +141,8 @@
      (first problem per branch). Runtime ~1.5 min per run for the four views at STRATEGY_SEEDS=1. Measured 2026-12-15 after the fixes: cells 33.6px
      (ipad102-p, -l-tab), 21.9..33.6 (ipad102-p-tab), 17.8 (ip15). ip15-land 17.8. se-tab (375x553) and a 320x568 phone have no room at all
      (VIEWS run FAILs: frames in a 0px host, clipped; those views already fail `cell 31<38` / `cell 34<38` with no picture; known, left).
-     STRATEGY_SEEDS=3 (also draws 5+5, 9+9, 7-7, 11-3) passes too. Note: the default full flow's per-level loop only measures ×/÷, and the Robo/world/friends fixtures carry a running multiplication
-     welcome, so before this flow nothing measured a ten-frame.
+     STRATEGY_SEEDS=3 (also draws 5+5, 9+9, 7-7, 11-3) passes too. Note: the older flows (the per-level loop only measures ×/÷; the Robo/world/friends fixtures carry a running multiplication
+     welcome) never draw a frame; the strategy flow (`runStrategy`) is part of the default full run and is what measures the ten-frames.
   - Robo poses/moments preview (dev only, not built): /robo-preview.html and /robo-preview.html?moment=walk|walk-friend|<level-up style>|stars-<20-star style>|conga-2|conga-5|conga-10|kick|day-1|day-3|day-7|day-12|welcome|peek|surprise|wrong|right|up (&size=68 for a short lane)
   - Gotchas: $PUBLISH_PORT may already be taken by another process — then Vite picks the next port (check dev.log) and the
     URL must match. Vite's file watcher can miss edits on the /workspace mount: if a run looks like old code,
