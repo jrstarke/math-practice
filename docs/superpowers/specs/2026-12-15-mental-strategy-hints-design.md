@@ -26,7 +26,7 @@ frame (new input, much bigger). Scope: facts only (chosen) vs. also the ones col
 Each hint tap reveals one step; the last step before the answer is the solved step (Pass only, ghosts the answer).
 
 ## My calls (not yet confirmed)
-- A near double is |a - b| = 1 and a, b >= 3... exact cut-offs live in the plan; a double is a = b.
+- A double is a = b; a near double is |a - b| = 1 (at level 2: 5+6, 6+7, 7+8, 8+9 and their swaps). The problem's a/b order is kept in the text.
 - Make 10 tops up the bigger addend to 10 using the smaller (8 + 5, not 5 + 8).
 - Ten-frame: 2 rows of 5; level 2 shows a second frame for the teens. Colours: first group blue, second orange (as the blocks' two colours).
 - The picture rides a new optional `Step.frame` (like `Step.picture`) shown in the existing picture host; it respects Reduce Motion (no slide animation, just states).
