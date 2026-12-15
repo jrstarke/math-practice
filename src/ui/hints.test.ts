@@ -9,8 +9,11 @@ const ghostNumber = (s: ReturnType<typeof setup>) =>
     .sort((x, y) => +y.dataset.ghost! - +x.dataset.ghost!)
     .map(g => g.textContent).join('');
 
+const level6 = { level: 6, window: [], calibrationLeft: 10 };
+
 test('each hint tap reveals one step and the button disables at the end', () => {
-  const s = setup();
+  // Level 6 keeps the column walk (highlighted column, ghost answer on the last hint).
+  const s = setup(1, {}, { ...defaultProgress(), addition: level6, subtraction: level6 });
   s.tap('[data-action="hint"]');
   const first = bubble(s);
   expect(first).toBeTruthy();
@@ -24,9 +27,29 @@ test('each hint tap reveals one step and the button disables at the end', () => 
   expect(ghostNumber(s)).toBe(s.correctAnswer());
 });
 
+test('a fact hint draws ten-frames and stops one step short of the answer', () => {
+  const level2 = { level: 2, window: [], calibrationLeft: 10 };
+  const s = setup(1, {}, { ...defaultProgress(), addition: level2 });
+  expect(s.q('[data-shape]')).toBeNull(); // a plain fact, not a shape problem
+  expect(s.q('.block-problem')).toBeNull();
+  s.tap('[data-action="hint"]');
+  const frames = s.root.querySelectorAll('.picture.frames .frame');
+  expect(frames.length).toBeGreaterThan(0);
+  for (const f of frames) expect(f.querySelectorAll('.cell')).toHaveLength(10);
+  for (let i = 0; i < 20; i++) s.tap('[data-action="hint"]');
+  const btn = s.q('[data-action="hint"]') as HTMLButtonElement;
+  expect(btn.disabled).toBe(true);
+  expect(btn.textContent).toContain("That's every hint!");
+  expect(s.root.querySelectorAll('[data-ghost]')).toHaveLength(0);
+  expect(s.root.querySelector('.picture.frames')).not.toBeNull();
+  const ans = s.correctAnswer();
+  s.tap('[data-action="pass"]');
+  s.advance(1500 * 20);
+  expect(ghostNumber(s)).toBe(ans);
+});
+
 test('hint scratch values appear in the scratch boxes', () => {
   // Level 6 always carries (addition) or borrows (subtraction), so hints fill a scratch box.
-  const level6 = { level: 6, window: [], calibrationLeft: 10 };
   const s = setup(1, {}, { ...defaultProgress(), addition: level6, subtraction: level6 });
   for (let i = 0; i < 20; i++) s.tap('[data-action="hint"]');
   const filled = [...s.root.querySelectorAll('[data-scratch]')].filter(b => b.textContent !== '');

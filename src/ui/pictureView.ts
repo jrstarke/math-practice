@@ -1,4 +1,4 @@
-import type { PicturePart, PictureState, Place } from '../core/operations/types';
+import type { FrameState, PicturePart, PictureState, Place } from '../core/operations/types';
 import { el } from './dom';
 
 type BlockShape = 'flat' | 'rod' | 'square';
@@ -183,4 +183,20 @@ export function renderBlocks(n: number): HTMLElement {
     return p;
   };
   return el('span', { class: 'blocks', 'data-n': String(n) }, part('tens', tens), part('ones', ones));
+}
+
+/**
+ * Draw a fact hint's ten-frames (2 rows of 5 cells each, side by side, wrapping if needed), or clear
+ * the container when there's nothing to show. Wrapped in the same .picture box as the block picture
+ * so fitPicture() shrinks it to the picture budget the same way (no tally, so it just scales).
+ */
+export function renderFrames(container: HTMLElement, state: FrameState | null): void {
+  if (!state) {
+    renderPicture(container, null);
+    return;
+  }
+  const frames = state.frames.map(cells =>
+    el('div', { class: 'frame' }, ...cells.map(kind => el('span', { class: `cell cell-${kind}` }))));
+  container.replaceChildren(el('div', { class: 'picture frames' }, ...frames));
+  fitPicture(container);
 }

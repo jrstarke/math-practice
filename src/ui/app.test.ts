@@ -337,6 +337,9 @@ describe('Robo', () => {
     const boxes: [string, DOMRect][] = [
       ['stage', new DOMRect(16, 80, 778, 540)],
       ['problem-anchor', new DOMRect(300, 200, 200, 200)],
+      // Fact hints draw ten-frames under the problem, so the picture host has a box too (an all-zero one would
+      // stretch the content up to the page's corner and leave Robo no room).
+      ['picture-host', new DOMRect(185, 400, 430, 100)], // two frames at full cell, centred under the anchor
       ['controls', new DOMRect(175, 640, 460, 428)],
     ];
     return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {

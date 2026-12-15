@@ -23,7 +23,7 @@ import { renderSenseProblem } from './senseProblemView';
 import { renderHorizontalProblem } from './horizontalProblemView';
 import { createInstallTip, shouldShowInstallTip } from './installTip';
 import { createNumberPad, keyFromKeyboard } from './numberPad';
-import { fitPicture, renderPicture } from './pictureView';
+import { fitPicture, renderFrames, renderPicture } from './pictureView';
 import { renderColumnProblem, type Phase } from './problemView';
 import { chooseMode, laneTop, momentSize, peekPosition, placeUp, spotPosition, union, type Box, type RoboMode } from './robo/layout';
 import { createRobo, type MomentPlace } from './robo/robo';
@@ -495,7 +495,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     syncMessage();
     muteBtn.textContent = progress.muted ? '🔇' : '🔊';
     bubble.set(reveal.text);
-    renderPicture(pictureHost, reveal.picture ?? null);
+    if (reveal.frame) renderFrames(pictureHost, reveal.frame); else renderPicture(pictureHost, reveal.picture ?? null);
     fitCard();
     const allShown = hintsShown >= hintLimit(steps);
     hintBtn.disabled = allShown;
