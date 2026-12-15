@@ -4,6 +4,7 @@ import type { Rng } from '../rng';
 import { randInt } from '../rng';
 import type { OpModule, Step } from './types';
 import { MAX_ANSWER } from '../entry';
+import { solveStrategy } from './strategyHints';
 
 const oneDigit = (n: number) => n >= 1 && n <= 9;
 const twoDigit = (n: number) => n >= 10 && n <= 99;
@@ -136,6 +137,6 @@ export const additionModule: OpModule = {
     return MAX_ANSWER;
   },
   solve(p: Problem): Step[] {
-    return solveAddition(p.a, p.b);
+    return p.level <= 2 ? solveStrategy(p) : solveAddition(p.a, p.b);
   },
 };
