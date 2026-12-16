@@ -31,9 +31,10 @@ test('renderFrames(null) clears the container and its scale overrides', () => {
 test("the ten-frame cell styles stay inside .frame: the problem's digit boxes (.cell too) get no border from them", async () => {
   // jsdom can't compute max()/calc() borders, so read the rules: any rule that draws a border on a .cell or a cell kind is a .frame > rule.
   // Vitest serves ?raw CSS as empty, and the tsconfig has no node types: read the file through a dynamic import.
-  const fsName = "node:fs";
+  const fsName = 'node:fs';
   const { readFileSync } = await import(/* @vite-ignore */ fsName);
-  const css: string = readFileSync("src/styles.css", "utf8") // vitest runs from the repo root;
+  const dir = (import.meta as unknown as { dirname: string }).dirname; // this file's directory, not the cwd
+  const css: string = readFileSync(`${dir}/../styles.css`, 'utf8');
   const style = document.createElement("style");
   style.textContent = css;
   document.head.append(style);

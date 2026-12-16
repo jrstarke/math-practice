@@ -53,6 +53,21 @@ test('doubles and count on', () => {
   expect(count(s[1].frame!.frames[0], 'b')).toBe(3);
 });
 
+test('subtract a - a: take them all away (no ring cells, no leak of 0)', () => {
+  const s = solveStrategy(P('-', 5, 5, 1));
+  expect(s.map(x => x.text)).toEqual([
+    'You have 5 and take away 5. How many are left?',
+    'Take them all away: every one is crossed out.',
+    '5 − 5 = 0.',
+  ]);
+  expect(count(s[0].frame!.frames[0], 'a')).toBe(5);
+  expect(count(s[1].frame!.frames[0], 'gone')).toBe(5);
+  expect(count(s[1].frame!.frames[0], 'empty')).toBe(5);
+  expect(count(s[1].frame!.frames[0], 'ring')).toBe(0);
+  expect(s[2].passOnly).toBe(true);
+  expect(s[2].ghosts).toEqual([{ column: 0, digit: 0 }]);
+});
+
 test('subtract', () => {
   expect(texts(P('-', 9, 4, 1)).slice(0, 2)).toEqual([
     'Think of it as adding: what do I add to 4 to get 9?',

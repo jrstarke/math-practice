@@ -20,8 +20,8 @@ function twoFrames(...runs: Array<[FrameCell, number]>): FrameCell[][] {
 
 const fs = (...frames: FrameCell[][]): FrameState => ({ frames });
 
-function hint(text: string, frame: FrameState): Step {
-  return { column: null, text, scratch: {}, ghosts: [], frame };
+function hint(text: string, state: FrameState): Step {
+  return { column: null, text, scratch: {}, ghosts: [], frame: state };
 }
 
 function strategySteps(p: Problem): Step[] {
@@ -58,6 +58,12 @@ function strategySteps(p: Problem): Step[] {
     ];
   }
   if (a <= 10) {
+    if (a === b) {
+      return [
+        hint(`You have ${a} and take away ${a}. How many are left?`, fs(frame(['a', a]))),
+        hint('Take them all away: every one is crossed out.', fs(frame(['gone', a]))),
+      ];
+    }
     return [
       hint(`Think of it as adding: what do I add to ${b} to get ${a}?`, fs(frame(['a', b]))),
       hint(`Start at ${b} and count up to ${a}. How many steps did you take?`, fs(frame(['a', b], ['ring', a - b]))),
