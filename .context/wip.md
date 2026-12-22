@@ -328,3 +328,5 @@ loss pressure, never punish hint use. Character research is the strongest eviden
 - 2026-12-13: number sense pushed to dev main (a5f17ff, branch feat/number-sense; prod/local main not updated). Next: user iPad check, then merge+push prod.
 
 ## 2026-12-13 (latest): number sense MERGED to main and LIVE on prod + dev (main = a3b9a44 on both; fast-forward, 1097 tests, build clean). Branch feat/number-sense kept locally. Next: iPad check of the new problems (progress v11 -> v12 keeps her levels), then item 3 (mental-strategy hints), coins, release 3.
+
+- **2026-12-22 COINS:** design approved (levels 1-3 only): docs/superpowers/specs/2026-12-22-coins-design.md; research docs/research/2026-12-22-coins-and-money.md. Future levels (4 limited tray, 5-7 dollars/bills, 8 fewest coins, making change) are listed under "Future levels" in the design. Next: implementation plan, then build.

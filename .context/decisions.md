@@ -135,3 +135,4 @@
     column problem then gives up to 64px of its height to the frames (never dropping its cell below 42px), so frames are countable (17.8px
     cells on ip15, 21.9px on her iPad with tabs, 33.6px where there was room) and the problem never resizes when a hint shows. Cost: at
     levels 1-2 the problem is drawn smaller where height is tight (ip15 cell 57 -> 41px, ipad102-p-tab 77 -> 70px; ipad102-p unchanged).
+- 2026-12-22 (coins brainstorm, no code yet): research + decisions in docs/research/2026-12-22-coins-and-money.md. Build-an-amount is the main mode (she enjoys it); hidden total + check; hints = over/under, then a starting coin, then Pass. Open: pennies vs 5c rounding; ladder sketch awaiting approval. Visual companion server was started on $PUBLISH_PORT (stop it when done).
