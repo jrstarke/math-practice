@@ -141,3 +141,35 @@ test('her coins survive a re-render (a hint) and a resize', () => {
   window.dispatchEvent(new Event('resize'));
   expect(onTable(s)).toEqual([10, 5]);
 });
+
+test('a hint already on screen follows the table: it updates as coins go on and come off', () => {
+  const s = coin('build');
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+  fill(s, greedyCoins(target(s), level(s)));
+  expect(bubble(s)).toMatch(/^Your coins make exactly \d+¢\. Press Check!$/);
+  tray(s, 1);
+  expect(bubble(s)).toBe('Too much. Take a coin off.');
+  s.tap(`[data-role="table-coin"][data-index="${onTable(s).length - 1}"]`);
+  expect(bubble(s)).toMatch(/^Your coins make exactly/);
+});
+
+test('Pass on a build problem never shows hint text about the old table; it goes straight to one way', () => {
+  const s = coin('build');
+  s.advance(500);
+  s.tap('[data-action="pass"]');
+  expect(bubble(s)).not.toMatch(/Not enough yet|Try adding|Too much/);
+  s.advance(5000);
+  expect(bubble(s)).toMatch(/^One way: /);
+});
+
+test('Pass after a hint also ends on one way, not the stale hint', () => {
+  const s = coin('build');
+  hint(s);
+  fill(s, [1, 1]);
+  s.advance(500);
+  s.tap('[data-action="pass"]');
+  expect(bubble(s)).not.toMatch(/Not enough yet|Try adding|Too much|Try taking/);
+  s.advance(5000);
+  expect(bubble(s)).toMatch(/^One way: /);
+});

@@ -617,6 +617,13 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     }
   }
 
+  /** A hint already on screen speaks to the coins on the table, so it follows the table (without counting as another hint). */
+  function refreshHint() {
+    if (hintsShown === 0) return;
+    steps = solve(problem, [], table);
+    reveal = revealState(steps, hintsShown);
+  }
+
   /** A coin build problem: a tray tap puts one more coin on the table (up to MONEY_TABLE_MAX). */
   function addCoin(value: number) {
     if (phase !== 'answering' || !isBuildProblem(problem) || table.length >= MONEY_TABLE_MAX) return;
@@ -625,6 +632,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     endGreeting();
     if (message === TRY_AGAIN) message = '';
     table = [...table, value];
+    refreshHint();
     render();
   }
 
@@ -633,6 +641,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     if (phase !== 'answering' || !isBuildProblem(problem) || index < 0 || index >= table.length) return;
     if (message === TRY_AGAIN) message = '';
     table = table.filter((_, i) => i !== index);
+    refreshHint();
     render();
   }
 
@@ -682,6 +691,11 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const { levelChange, unlocked, dayDone } = finish({ ...attempt, passed: true });
     phase = 'passing';
     message = '';
+    if (isBuildProblem(problem)) { // the table is about to show her one way, so skip to the step that says so
+      steps = solve(problem, [], greedyCoins(problem.money!.answer, problem.money!.level));
+      hintsShown = Math.max(hintsShown, steps.length - 1);
+      reveal = revealState(steps, hintsShown);
+    }
     entry = focusAnswer({ ...entry, answer: '', faded: false });
     pickPending = false; // a Pass never opens a pick; it opens on her next right answer
     endMoment();
