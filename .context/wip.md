@@ -330,3 +330,6 @@ loss pressure, never punish hint use. Character research is the strongest eviden
 ## 2026-12-13 (latest): number sense MERGED to main and LIVE on prod + dev (main = a3b9a44 on both; fast-forward, 1097 tests, build clean). Branch feat/number-sense kept locally. Next: iPad check of the new problems (progress v11 -> v12 keeps her levels), then item 3 (mental-strategy hints), coins, release 3.
 
 - **2026-12-22 COINS:** built on branch feat/coins (levels 1-3; see decisions.md), pending the high-effort code review and the user's OK to merge/release. Future levels are under "Future levels" in the design.
+
+## Coins (2026-12-22): built on `feat/coins` (head 2648027), reviewed, awaiting merge decision
+Levels 1–3 done, 1230 tests. Whole-branch review: 0 critical, 2 important (both fixed). Deferred minors: no feedback at the 20-coin cap; table coins under 44px at 9+; aria labels ("penny, 1 cents"); "take off the biggest coin" can undershoot; unreachable count fallback. Not merged or pushed. Before a PR: code-review at high.
