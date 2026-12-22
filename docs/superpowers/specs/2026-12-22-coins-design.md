@@ -77,8 +77,8 @@ Wrong Check says only "not quite". Hint 1: "too much" or "not enough" (this is t
 ## Calls from the builder check (2026-12-22; my calls, correct if wrong)
 - **Scope of this build = levels 1-3 only (amounts to 100¢, whole-cent answers; user dropped level 4 on 2026-12-22).** Levels 5-8 (dollar coins, bills, "$2.35" entry, "fewest coins") are a later spec. That settles the decimal-entry question (the pad stays digits only) and drops level 8 for now.
 - **Scoring and levelling:** money is its own ladder with one level state, shared by build and count-a-pile, scored and moved like number sense (one `OpState`, same stars/day/world plumbing). Wrong Checks and hints count as they do for typed answers. The builder checks `scoring.ts`/`adaptive.ts` and picks `targetMs` (scaled by coin count) from how the other kinds do it.
-- **Hint 2** is chosen from the current table state: a coin that still leaves a reachable remainder from the tray (a small solver over the tray, not just greedy). If her coins can no longer reach the target, it says "take a coin off" first. Level 4 amounts are generated only when solvable from the tray.
-- **Existing v12 profiles** migrate with money unlocked at level 2, introduced through the existing welcome mechanism like other new kinds (builder follows how number sense did it).
+- **Hint 2** is chosen from the current table state: the largest coin that still fits what is left (greedy is enough because pennies are always in the tray, so any remainder is reachable). If her coins are already over, it says to take the biggest coin off. A solver is only needed if level 4 (limited tray) is built.
+- **Existing v12 profiles** migrate with money unlocked at level 2, with no welcome (number sense has none either; money just starts mixing in at about 1 problem in 6).
 - **Shuffled piles (level 3+):** hint text only, no reordering.
 
 ## Left to the builder

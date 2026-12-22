@@ -547,7 +547,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .coin-25 { --k: 1.25; }
 button.coin { cursor: pointer; }
 button.coin:active { transform: translateY(2px); box-shadow: 0 1px 0 #aab3be; }
-.problem.money-problem { align-items: center; width: 100%; max-width: 100%; gap: 10px; --coin: min(52px, 11cqw, 8cqh); }
+.problem.money-problem { align-items: center; width: 100%; max-width: 100%; gap: 10px; --coin: min(52px, 11cqw); }
 .money-ask { font-size: calc(var(--cell, 64px) * 0.7); font-weight: 800; text-align: center; }
 .money-problem[data-mode='count'] .money-ask { font-size: calc(var(--cell, 64px) * 0.5); color: var(--muted); }
 .coin-table {
@@ -555,11 +555,11 @@ button.coin:active { transform: translateY(2px); box-shadow: 0 1px 0 #aab3be; }
   width: 100%; min-height: calc(var(--coin) * 1.3 + 16px); padding: 8px;
   border: 3px dashed var(--key-shadow); border-radius: 18px; box-sizing: border-box;
 }
-.coin-table:has(.coin:nth-child(9)) { --coin: min(30px, 7cqw, 5cqh); gap: 4px; }
+.coin-table:has(.coin:nth-child(9)) { --coin: min(30px, 7cqw); gap: 4px; }
 .coin-pile { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .money-tail { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; font-size: calc(var(--cell, 64px) * 0.7); font-weight: 800; }
 .money-tail .eq { color: var(--accent); }
-.money-tail .blank-boxes { grid-template-columns: repeat(var(--cols), 0.85em); }
+.money-tail .blank-boxes { height: max(1.2em, 38px); grid-template-columns: repeat(var(--cols), max(0.85em, 22px)); }
 .tray { display: flex; justify-content: space-around; align-items: flex-end; gap: 8px; padding: 6px 0; --coin: 60px; }
 .tray[hidden] { display: none; }
 .action.check { grid-column: 1 / -1; background: var(--accent); color: #fff; box-shadow: 0 4px 0 #c97300; }

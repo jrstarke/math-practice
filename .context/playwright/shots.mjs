@@ -10,17 +10,18 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
 ];
 const STORAGE_KEY = 'math-practice-progress-v11';
 // Fixtures under the v11 key are read once and upgraded; the app saves (and never again writes v11) under the v12 key.
-const SAVE_KEY = 'math-practice-progress-v12';
+const SAVE_KEY = 'math-practice-progress-v12'; // fixtures are v12 records under this key (read once, upgraded)
+const SAVED_KEY = 'math-practice-progress-v13'; // what the app writes (read this to see her saved state)
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const TODAY = ymd(new Date()), YESTERDAY = ymd(new Date(Date.now() - 86_400_000));
 const ATTEMPT_CAP = 20;
 
-// The dev-only ?shapeShare=0, ?blockShare=0 and ?numberShare=0 keep every other flow on plain arithmetic (by default a third of add/sub problems are
+// The dev-only ?shapeShare=0, ?blockShare=0, ?numberShare=0 and ?moneyShare=0 keep every other flow on plain arithmetic (by default a third of add/sub problems are
 // blank shapes and a quarter base-ten blocks, and answerNow reads the top/bottom rows neither has); the shapes flow passes
 // ?shapeShare=1, the blocks flow ?blockShare=1 and the numbers flow ?numberShare=1 itself (number sense: 1/6 of all problems by default).
 const withShare = q => {
   const p = new URLSearchParams(q.replace(/^\?/, ''));
-  for (const k of ['shapeShare', 'blockShare', 'numberShare']) if (!p.has(k)) p.set(k, '0');
+  for (const k of ['shapeShare', 'blockShare', 'numberShare', 'moneyShare']) if (!p.has(k)) p.set(k, '0');
   return '?' + p.toString();
 };
 
@@ -631,7 +632,7 @@ for (const [name, w, h] of SHAPES_ONLY || BLOCKS_ONLY || NUMBERS_ONLY || FRIENDS
     if (cheer[1] !== ground[1]) add('pick ok', [`placed ${cheer[1]}, not ${ground[1]}`]);
     if (cheer[2]) add('pick ok', ['dim zones still showing']);
     await shot(page, 'cheer');
-    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVE_KEY);
+    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVED_KEY);
     if (saved.items.length !== 4 || saved.items[3].kind !== ground[1] || saved.picksUsed !== 2 || saved.offer !== null) add('pick ok', [`saved ${JSON.stringify(saved)}`]);
     try { await page.waitForSelector('[data-role="pick"]', { state: 'detached', timeout: 5000 }); } catch { add('pick done', ['the pick did not close']); }
     // A house just placed gets its move-in at once (2026-12-14; beep already lives in WORLD_ITEMS' house): let a friend move in.
@@ -1488,7 +1489,7 @@ for (const [name, w, h] of process.env.ROBO_ONLY || WORLD_ONLY || SHAPES_ONLY ||
   const notes = [];
   const add = (tag, list) => list.forEach(i => issues.add(`${i} [${tag}]`));
   const shot = (page, state) => page.screenshot({ path: `${OUT}/friends-${name}-${state}${RM ? '-rm' : ''}.png` });
-  const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVE_KEY);
+  const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).world, SAVED_KEY);
 
   // 1. Move-in.
   let { ctx, page, errors } = await open(name, w, h, friendsFixture(MOVEIN_ITEMS), '', 7919, SAVE_KEY);
