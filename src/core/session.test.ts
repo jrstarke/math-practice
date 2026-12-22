@@ -6,7 +6,11 @@ import { blockStageCap, BLOCK_SHARE } from './blocks';
 import { SHAPE_SHARE } from './shapes';
 import { defaultProgress, opKey, type OpKey, type Progress } from './progress';
 import { mulberry32 } from './rng';
-import { nextProblem, recordResult, RECENT_LIMIT, same } from './session';
+import { nextProblem as nextProblemWithMoney, recordResult, RECENT_LIMIT, same } from './session';
+
+/** The tests written before coins draw no coin problems unless they ask: money share defaults to 0 here. */
+const nextProblem = (p: Progress, recent: Problem[], rng: () => number, shape?: number, block?: number, number?: number, money = 0) =>
+  nextProblemWithMoney(p, recent, rng, shape, block, number, money);
 import { makePlaceProblem, makeSkipProblem, NUMBER_SHARE, SENSE_MASTERED_FACTOR, senseKey, senseMastered, senseShares } from './sense';
 import type { Problem } from './types';
 
@@ -510,4 +514,94 @@ test('a mastered ladder is drawn about a quarter as often over 4000 draws', () =
   const mast = count({ ...at4(), numbers: { skip: at4().numbers.skip, place: settled(3, [1, 1, 1, 1, 1]) } });
   expect(open).toBeGreaterThan(400);
   expect(Math.abs(mast / open - 0.25)).toBeLessThan(0.08);
+});
+
+// ---- Coin problems ----
+import { MONEY_COUNT_SHARE, MONEY_MASTERED_FACTOR, MONEY_SHARE, moneyKey } from './money';
+import { makeMoneyProblem } from './money';
+import { maxAnswerLength, targetMs } from './levels';
+import { MONEY_TARGET_MS } from './money';
+
+const NS = 0; // no number sense in these tests
+const draw = (p: Progress, seed: number, moneyShare: number) => nextProblem(p, [], mulberry32(seed), 0, 0, NS, moneyShare);
+
+test('moneyShare 0 gives the same first 30 problems and the same rng draws as before coins', () => {
+  const rng = mulberry32(1);
+  const got = Array.from({ length: 30 }, () => flat(nextProblem(at4(), [], rng, 1 / 3, 1 / 4, 0, 0)));
+  expect(got.slice(0, 3)).toEqual(["-10,9,L1,missing-b,,1,", "-59,24,L4,,,,", "+5,1,L1,missing-b,,1,"]);
+  const r = mulberry32(1);
+  let calls = 0;
+  const counting = () => { calls++; return r(); };
+  for (let i = 0; i < 30; i++) nextProblem(at4(), [], counting, 1 / 3, 1 / 4, 0, 0);
+  expect(calls).toBe(239);
+});
+
+test('MONEY_SHARE is 1/6, count share 1/4, mastered factor 1/4', () => {
+  expect(MONEY_SHARE).toBe(1 / 6);
+  expect(MONEY_COUNT_SHARE).toBe(1 / 4);
+  expect(MONEY_MASTERED_FACTOR).toBe(0.25);
+});
+
+test('moneyShare 1 gives only coin problems, each matching, about one in four count-a-pile', () => {
+  let count = 0;
+  const rng = mulberry32(3);
+  for (let i = 0; i < 400; i++) {
+    const m = nextProblem(at4(), [], rng, 0, 0, NS, 1);
+    expect(m.money).toBeDefined();
+    expect(matchesLevel(m)).toBe(true);
+    if (m.money!.mode === 'count') count++;
+  }
+  expect(count / 400).toBeGreaterThan(0.15);
+  expect(count / 400).toBeLessThan(0.35);
+});
+
+test('while calibrating a coin problem is at her coin level', () => {
+  const p = { ...at4(), money: calibrating(2) };
+  for (let seed = 1; seed <= 100; seed++) expect(draw(p, seed, 1).money!.level).toBe(2);
+});
+
+test('a pending welcome gives no coin problem; an answered coin problem leaves welcome alone', () => {
+  const w = { ...at4(), welcome: { op: 'subtraction' as OpKey, left: 3 } };
+  const rng = mulberry32(5);
+  for (let i = 0; i < 100; i++) expect(nextProblem(w, [], rng, 0, 0, NS, 1).money).toBeUndefined();
+  const prob = makeMoneyProblem('build', 2, mulberry32(2));
+  expect(record(w, prob, clean).progress.welcome).toEqual({ op: 'subtraction', left: 3 });
+});
+
+test('a coin problem at her level updates progress.money only; at another level changes nothing', () => {
+  const p = { ...at4(), money: calibrating(2) };
+  const at = record(p, makeMoneyProblem('build', 2, mulberry32(2)), clean).progress;
+  expect(at.money.window).toEqual([1]);
+  expect(at.addition).toEqual(p.addition);
+  expect(at.numbers).toEqual(p.numbers);
+  const other = record(p, makeMoneyProblem('build', 3, mulberry32(2)), clean).progress;
+  expect(other.money).toEqual(p.money);
+});
+
+test('a clean coin answer still adds to the streak and total; a pass scores 0', () => {
+  const p = { ...at4(), money: calibrating(2) };
+  const r = record(p, makeMoneyProblem('count', 2, mulberry32(4)), clean).progress;
+  expect(r.streak).toBe(1);
+  expect(r.total).toBe(1);
+  const passed = record({ ...p, money: settled(2, []) }, makeMoneyProblem('count', 2, mulberry32(4)), { ...clean, passed: true }).progress;
+  expect(passed.money.window).toEqual([0]);
+});
+
+test('same() tells different piles apart and equal piles together', () => {
+  const a = makeMoneyProblem('count', 3, mulberry32(1));
+  const b = makeMoneyProblem('count', 3, mulberry32(1));
+  expect(same(a, b)).toBe(true);
+  let other = makeMoneyProblem('count', 3, mulberry32(2));
+  for (let s = 3; moneyKey(other) === moneyKey(a); s++) other = makeMoneyProblem('count', 3, mulberry32(s));
+  expect(same(a, other)).toBe(false);
+});
+
+test('targetMs, matchesLevel and maxAnswerLength know coin problems', () => {
+  const build = makeMoneyProblem('build', 3, mulberry32(1));
+  const count = { ...makeMoneyProblem('count', 3, mulberry32(1)), money: { mode: 'count' as const, level: 3 as const, answer: 100, pile: [25, 25, 25, 25] } };
+  expect(targetMs(build)).toBe(MONEY_TARGET_MS.build);
+  expect(targetMs(count)).toBe(MONEY_TARGET_MS.count);
+  expect(matchesLevel(build)).toBe(true);
+  expect(matchesLevel({ ...build, money: { ...build.money!, answer: 101 } })).toBe(false);
+  expect(maxAnswerLength(count)).toBe(3);
 });

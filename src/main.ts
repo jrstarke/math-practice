@@ -21,9 +21,9 @@ function devRoboRng(): (() => number) | undefined {
   return v >= 0 && v < 1 ? () => v : undefined;
 }
 
-/** Dev only (stripped from builds): ?shapeShare=<0..1>, ?blockShare=<0..1> and ?numberShare=<0..1> set the share of problems
- * that are blank shapes, base-ten blocks or number sense (1 for all of them, 0 for none), so the layout check can reach them. */
-function devShare(name: 'shapeShare' | 'blockShare' | 'numberShare'): number | undefined {
+/** Dev only (stripped from builds): ?shapeShare=<0..1>, ?blockShare=<0..1> and ?numberShare=<0..1> and ?moneyShare=<0..1> set the share of problems
+ * that are blank shapes, base-ten blocks, number sense or coins (1 for all of them, 0 for none), so the layout check can reach them. */
+function devShare(name: 'shapeShare' | 'blockShare' | 'numberShare' | 'moneyShare'): number | undefined {
   if (!import.meta.env.DEV) return undefined;
   const raw = new URLSearchParams(location.search).get(name);
   if (raw === null || raw === '') return undefined;
@@ -43,6 +43,7 @@ mountApp({
   shapeShare: devShare('shapeShare'),
   blockShare: devShare('blockShare'),
   numberShare: devShare('numberShare'),
+  moneyShare: devShare('moneyShare'),
 });
 
 registerSW({

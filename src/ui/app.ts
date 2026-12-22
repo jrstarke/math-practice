@@ -9,6 +9,7 @@ import { isTapProblem } from '../core/blockTables';
 import { decideRobo, initialRoboMemory, welcomeWords, type BigMoment, type RoboOutcome } from '../core/robo';
 import { nextProblem, recordResult, RECENT_LIMIT, type AttemptInput } from '../core/session';
 import { NUMBER_SHARE } from '../core/sense';
+import { MONEY_SHARE } from '../core/money';
 import { SHAPE_SHARE } from '../core/shapes';
 import { hintLimit, revealState, solve, type RevealState, type Step } from '../core/solver';
 import type { Problem } from '../core/types';
@@ -57,6 +58,8 @@ export interface AppDeps {
   blockShare?: number;
   /** The share (0..1) of problems that are number sense (skip-counting, place value). Defaults to NUMBER_SHARE; tests and the dev URL set it. */
   numberShare?: number;
+  /** The share (0..1) of problems that are coins. Defaults to MONEY_SHARE; tests and the dev URL set it. */
+  moneyShare?: number;
   /** Copies text for the grown-ups' progress panel; defaults to the clipboard. Tests inject it. */
   copyText?: (text: string) => Promise<boolean>;
   /** Tests only: fix Robo's mode instead of measuring the layout. */
@@ -509,7 +512,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function showNext() {
     const wasTapping = problem !== undefined && isTapProblem(problem);
-    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE);
+    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE, deps.moneyShare ?? MONEY_SHARE);
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };
     firstSubmitted = false;
