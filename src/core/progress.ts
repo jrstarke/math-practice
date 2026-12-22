@@ -9,7 +9,7 @@ export type OpKey = 'addition' | 'subtraction' | 'multiplication' | 'division';
 export type ShapeKey = 'addition' | 'subtraction';
 
 export interface Progress {
-  version: 12;
+  version: 13;
   unlocked: OpKey[]; // operations in the mix; once unlocked, always unlocked
   addition: OpState;
   subtraction: OpState;
@@ -34,11 +34,13 @@ export interface Progress {
   blocks: Record<ShapeKey, OpState>;
   /** The number-sense ladder per kind (skip-counting, place value; three stages). */
   numbers: Record<SenseKind, OpState>;
+  /** The coin ladder (three levels). A new profile starts at level 2: she already knows the coins. */
+  money: OpState;
 }
 
 export function defaultProgress(): Progress {
   return {
-    version: 12,
+    version: 13,
     unlocked: ['addition'],
     addition: initialOpState(),
     subtraction: initialOpState(),
@@ -56,6 +58,7 @@ export function defaultProgress(): Progress {
     shapes: { addition: initialOpState(), subtraction: initialOpState() },
     blocks: { addition: initialOpState(), subtraction: initialOpState() },
     numbers: { skip: initialOpState(), place: initialOpState() },
+    money: { ...initialOpState(), level: 2 },
   };
 }
 
