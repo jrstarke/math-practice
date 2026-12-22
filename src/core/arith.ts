@@ -22,6 +22,7 @@ export function resultOf(p: Problem): number {
 
 /** The number the child types: the result, or the blank's value for a shaped problem. */
 export function answerOf(p: Problem): number {
+  if (p.money) return p.money.answer;
   if (p.sense) return p.sense.answer;
   switch (p.shape) {
     case undefined: return resultOf(p);

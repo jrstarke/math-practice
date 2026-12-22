@@ -24,6 +24,16 @@ export interface Sense {
   place?: DigitPlace;
 }
 
+export type MoneyMode = 'build' | 'count';
+
+/** A coin problem. build: make `answer` cents on the table; count: type the total of `pile` (cents per coin). */
+export interface Money {
+  mode: MoneyMode;
+  level: 1 | 2 | 3;
+  answer: number;
+  pile?: number[];
+}
+
 /**
  * A single practice problem. `a` is the top operand in the column layout.
  * For a shape problem, `level` is the arithmetic level its numbers come from
@@ -43,4 +53,6 @@ export interface Problem {
   choices?: number[];
   /** Number-sense problems only; `op`, `a`, `b`, `level` are placeholders (+, 0, 0, 0) and must not be read. */
   sense?: Sense;
+  /** Coin problems only; `op`, `a`, `b`, `level` are placeholders (+, 0, 0, 0) and must not be read. */
+  money?: Money;
 }
