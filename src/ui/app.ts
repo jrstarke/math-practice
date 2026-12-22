@@ -9,7 +9,8 @@ import { isTapProblem } from '../core/blockTables';
 import { decideRobo, initialRoboMemory, welcomeWords, type BigMoment, type RoboOutcome } from '../core/robo';
 import { nextProblem, recordResult, RECENT_LIMIT, type AttemptInput } from '../core/session';
 import { NUMBER_SHARE } from '../core/sense';
-import { MONEY_SHARE } from '../core/money';
+import { greedyCoins, isBuildProblem, MONEY_SHARE, MONEY_TABLE_MAX } from '../core/money';
+import { renderMoneyProblem, renderTray } from './moneyProblemView';
 import { SHAPE_SHARE } from '../core/shapes';
 import { hintLimit, revealState, solve, type RevealState, type Step } from '../core/solver';
 import type { Problem } from '../core/types';
@@ -108,6 +109,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   let steps: Step[] = [];
   let hintsShown = 0;
   let wrongChoices: number[] = []; // block tap forms: the pictures she tapped that were wrong
+  let table: number[] = []; // coin build problems: the coins on the table (cents each); lives here so a re-render keeps them
   let reveal: RevealState = revealState([], 0);
   let passTimer: ReturnType<typeof setTimeout> | null = null;
   let actionsReadyAt = -Infinity;
@@ -148,9 +150,12 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   const actions = el('div', { class: 'actions' });
   const stageEl = el('section', { class: 'stage' }, problemArea, messageEl);
   const pad = createNumberPad();
+  // A coin build problem is answered with these coins and a Check button; the pad is hidden meanwhile.
+  const trayHost = el('div', { class: 'tray', 'data-role': 'tray', hidden: true });
+  const checkBtn = el('button', { type: 'button', class: 'action check', 'data-action': 'check' }, 'Check');
   // Block tap forms answer with one of three pictures here; the pad is hidden (kept in place) meanwhile.
   const choicesHost = el('div', { class: 'choices', 'data-role': 'choices' });
-  const controlsEl = el('section', { class: 'controls' }, actions, choicesHost, pad);
+  const controlsEl = el('section', { class: 'controls' }, actions, choicesHost, trayHost, pad);
   const robo = createRobo();
   const appEl = el('div', { class: 'app' },
       el('header', { class: 'topbar' }, el('div', { class: 'badges' }, totalEl),
@@ -483,15 +488,19 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   }
 
   function render() {
-    const renderFn = problem.sense ? renderSenseProblem : problem.form ? renderBlockProblem : problem.shape ? renderBlankProblem
+    const renderFn = problem.money ? renderMoneyProblem : problem.sense ? renderSenseProblem : problem.form ? renderBlockProblem : problem.shape ? renderBlankProblem
       : problem.op === '×' || problem.op === '÷' ? renderHorizontalProblem : renderColumnProblem;
+    const building = isBuildProblem(problem);
+    const shownTable = building && (phase === 'passing' || phase === 'passed') ? greedyCoins(problem.money!.answer, problem.money!.level) : table;
     const vm = { problem, entry, ghosts: reveal.ghosts, highlight: reveal.column, phase,
-      wrongChoices, dimmed: reveal.dimmed, solved: reveal.solved };
+      wrongChoices, dimmed: reveal.dimmed, solved: reveal.solved, table: shownTable };
     renderFn(problemHost, vm);
     const tapping = isTapProblem(problem);
     if (tapping) renderChoices(choicesHost, vm); else choicesHost.replaceChildren();
     choicesHost.hidden = !tapping;
-    pad.hidden = tapping;
+    if (building) renderTray(trayHost, problem.money!.level); else trayHost.replaceChildren();
+    trayHost.hidden = !building;
+    pad.hidden = tapping || building;
     totalEl.textContent = `⭐ ${progress.total}`;
     messageEl.textContent = message || unlockNote;
     messageEl.classList.toggle('good', !message && unlockNote !== '');
@@ -506,13 +515,14 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     if (phase === 'passed') {
       actions.replaceChildren(el('button', { type: 'button', class: 'action next', 'data-action': 'next' }, 'Next →'));
     } else {
-      actions.replaceChildren(hintBtn, passBtn);
+      actions.replaceChildren(...(building ? [checkBtn] : []), hintBtn, passBtn);
     }
   }
 
   function showNext() {
-    const wasTapping = problem !== undefined && isTapProblem(problem);
+    const wasTapping = problem !== undefined && (isTapProblem(problem) || isBuildProblem(problem));
     problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE, deps.moneyShare ?? MONEY_SHARE);
+    table = [];
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };
     firstSubmitted = false;
@@ -532,7 +542,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     render();
     // Going between the pad and a tap form's choices resizes the controls, which Robo's spot (placed above, from the
     // old controls) and his mode are measured from. A celebration from the last answer keeps playing (refitted below).
-    if (isTapProblem(problem) !== wasTapping) measureRobo(true);
+    if ((isTapProblem(problem) || isBuildProblem(problem)) !== wasTapping) measureRobo(true);
     // A moment still playing from the last answer: fit it to the room under this problem.
     if (momentTimer && !worldMoment) robo.refit(momentPlace());
   }
@@ -607,6 +617,35 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     }
   }
 
+  /** A coin build problem: a tray tap puts one more coin on the table (up to MONEY_TABLE_MAX). */
+  function addCoin(value: number) {
+    if (phase !== 'answering' || !isBuildProblem(problem) || table.length >= MONEY_TABLE_MAX) return;
+    unlockNote = '';
+    robo.calm();
+    endGreeting();
+    if (message === TRY_AGAIN) message = '';
+    table = [...table, value];
+    render();
+  }
+
+  /** A tap on a coin on the table takes it back. */
+  function removeCoin(index: number) {
+    if (phase !== 'answering' || !isBuildProblem(problem) || index < 0 || index >= table.length) return;
+    if (message === TRY_AGAIN) message = '';
+    table = table.filter((_, i) => i !== index);
+    render();
+  }
+
+  /** Check: the table's total against the target, whatever coins make it. An empty table is ignored (not a wrong answer). */
+  function check() {
+    if (phase !== 'answering' || !isBuildProblem(problem) || table.length === 0) return;
+    unlockNote = '';
+    robo.calm();
+    endGreeting();
+    const right = table.reduce((a, b) => a + b, 0) === problem.money!.answer;
+    answered(right, () => problemArea.querySelector<HTMLElement>('[data-role="table"]'));
+  }
+
   function showSteps(count: number) {
     hintsShown = Math.min(count, steps.length);
     reveal = revealState(steps, hintsShown);
@@ -615,6 +654,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function hint() {
     if (phase !== 'answering' || hintsShown >= hintLimit(steps)) return;
+    if (isBuildProblem(problem)) steps = solve(problem, [], table); // the hints speak to the coins on the table now
     showSteps(hintsShown + 1);
     attempt.hintsUsed = hintsShown;
     pickPending = false; // no pick under a hint; it opens on her next right answer (still owed, no offer made yet)
@@ -676,6 +716,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function handleKey(key: Key) {
     if (phase !== 'answering' || isTapProblem(problem)) return; // a tap problem is answered with its pictures only
+    if (isBuildProblem(problem)) { if (key === 'submit') check(); return; } // a build problem has coins, not digits
     unlockNote = '';
     robo.calm();
     endGreeting();
@@ -703,14 +744,18 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const action = target.closest<HTMLElement>('[data-action]')?.dataset.action;
     if (action === 'mute') { toggleMute(); cancelHold(); holdTimer = setTimeout(openDebug, DEBUG_HOLD_MS); return; }
     if (action === 'dismiss-tip') { dismissTip(); return; }
-    if (action === 'hint' || action === 'pass') {
-      if (now() >= actionsReadyAt) { if (action === 'hint') hint(); else pass(); }
+    if (action === 'hint' || action === 'pass' || action === 'check') {
+      if (now() >= actionsReadyAt) { if (action === 'hint') hint(); else if (action === 'pass') pass(); else check(); }
       return;
     }
     if (action === 'next') {
       if (phase === 'passed') { showNext(); actionsReadyAt = now() + ACTION_GUARD_MS; }
       return;
     }
+    const trayEl = target.closest<HTMLElement>('[data-role="tray-coin"]');
+    if (trayEl) { e.preventDefault(); addCoin(Number(trayEl.dataset.value)); return; }
+    const tableEl = target.closest<HTMLElement>('[data-role="table-coin"]');
+    if (tableEl) { e.preventDefault(); removeCoin(Number(tableEl.dataset.index)); return; }
     const choiceEl = target.closest<HTMLElement>('[data-role="choice"]');
     if (choiceEl) { e.preventDefault(); handleChoice(Number(choiceEl.dataset.value)); return; }
     if (phase === 'passing') {

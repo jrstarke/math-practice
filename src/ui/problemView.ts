@@ -15,6 +15,8 @@ export interface ProblemViewModel {
   wrongChoices?: number[];
   dimmed?: number[];
   solved?: boolean;
+  /** Coin build problems: the coins on the table (cents each). */
+  table?: readonly number[];
 }
 
 /** How each operation is written in the operator cell. */
