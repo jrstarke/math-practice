@@ -617,11 +617,12 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     }
   }
 
-  /** A hint already on screen speaks to the coins on the table, so it follows the table (without counting as another hint). */
-  function refreshHint() {
+  /** A change to the table dismisses the hint on screen. The next Hint is a fresh too much / not enough for the table as it is; a second press with no change gives the coin to try. The hint still counts as used (attempt.hintsUsed keeps its high-water mark). */
+  function dismissHint() {
     if (hintsShown === 0) return;
+    hintsShown = 0;
     steps = solve(problem, [], table);
-    reveal = revealState(steps, hintsShown);
+    reveal = revealState(steps, 0);
   }
 
   /** A coin build problem: a tray tap puts one more coin on the table (up to MONEY_TABLE_MAX). */
@@ -632,7 +633,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     endGreeting();
     if (message === TRY_AGAIN) message = '';
     table = [...table, value];
-    refreshHint();
+    dismissHint();
     render();
   }
 
@@ -641,7 +642,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     if (phase !== 'answering' || !isBuildProblem(problem) || index < 0 || index >= table.length) return;
     if (message === TRY_AGAIN) message = '';
     table = table.filter((_, i) => i !== index);
-    refreshHint();
+    dismissHint();
     render();
   }
 
@@ -665,7 +666,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     if (phase !== 'answering' || hintsShown >= hintLimit(steps)) return;
     if (isBuildProblem(problem)) steps = solve(problem, [], table); // the hints speak to the coins on the table now
     showSteps(hintsShown + 1);
-    attempt.hintsUsed = hintsShown;
+    attempt.hintsUsed = Math.max(attempt.hintsUsed, hintsShown);
     pickPending = false; // no pick under a hint; it opens on her next right answer (still owed, no offer made yet)
     endMoment();
     render();

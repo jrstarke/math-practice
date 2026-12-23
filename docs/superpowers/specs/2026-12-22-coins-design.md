@@ -48,7 +48,9 @@ Count-a-pile: a row of coins, "How much money?", the number pad. The pile starts
 Release 1 (this build) is levels 1-3. Level 4 and 5-8 are future work, see "Future levels". Pennies are in levels 1-4; **from level 5, amounts are multiples of 5¢** (cash rounds to 5¢) (user decision). About 1 problem in 4 is count-a-pile. A new profile starts at level 2 (she knows the coins); like the other ladders it then moves one level at a time.
 
 ## Hints (every one stops short; only Pass shows an answer)
-Wrong Check says only "not quite". Hint 1: "too much" or "not enough" (this is the first time the app says which). Hint 2: points at a coin to start with (e.g. "start with the quarter"). Then Pass: shows one way to make the amount. Count-a-pile hints: count the biggest coins first; then count on.
+Wrong Check says only "not quite". Hint 1: "too much" or "not enough" (this is the first time the app says which). Hint 2: points at a coin to start with (e.g. "start with the quarter"). Then Pass: shows one way to make the amount.
+
+**Changed 2026-12-23 after her iPad try-out:** a change to the table dismisses the hint on screen (a live over/under meter would make the hidden total visible). Hint after any change: too much / not enough / exactly, for the table as it is, as often as she asks (it counts as one hint). A second Hint with no change: a coin to try. Then Pass. Count-a-pile hints: count the biggest coins first; then count on.
 
 ## Constraints from the code (true today; builder must verify)
 - `Problem` is `{op, a, b, level}`; `Op` is a closed list of four. Number sense reuses `Problem` with placeholder fields plus an optional `sense` field (`src/core/types.ts`); the same pattern (an optional `money` field) is the cheapest route.

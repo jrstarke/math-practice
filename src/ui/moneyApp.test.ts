@@ -99,29 +99,6 @@ test('the table holds at most 20 coins', () => {
   expect(onTable(s)).toHaveLength(MONEY_TABLE_MAX);
 });
 
-test('Hint 1 follows the table: not enough, then too much', () => {
-  const s = coin('build');
-  hint(s);
-  expect(bubble(s)).toBe('Not enough yet.');
-  fill(s, Array(8).fill(25));
-  hint(s);
-  expect(bubble(s)).toMatch(/^Try taking off the biggest coin\./);
-});
-
-test('Hint 1 says too much when over, and hint 2 names a coin when under', () => {
-  const s = coin('build');
-  fill(s, Array(5).fill(25));
-  hint(s);
-  expect(bubble(s)).toBe('Too much. Take a coin off.');
-  s.tap('[data-role="table-coin"][data-index="0"]');
-  s.tap('[data-role="table-coin"][data-index="0"]');
-  s.tap('[data-role="table-coin"][data-index="0"]');
-  s.tap('[data-role="table-coin"][data-index="0"]');
-  s.tap('[data-role="table-coin"][data-index="0"]');
-  hint(s);
-  expect(bubble(s)).toMatch(/^Try adding a (quarter|dime|nickel|penny) \(\d+¢\)\.$/);
-});
-
 test('Pass fills the table with one valid way and ends passed; Next starts empty', () => {
   const s = coin('build');
   fill(s, [1]);
@@ -142,18 +119,6 @@ test('her coins survive a re-render (a hint) and a resize', () => {
   expect(onTable(s)).toEqual([10, 5]);
 });
 
-test('a hint already on screen follows the table: it updates as coins go on and come off', () => {
-  const s = coin('build');
-  hint(s);
-  expect(bubble(s)).toBe('Not enough yet.');
-  fill(s, greedyCoins(target(s), level(s)));
-  expect(bubble(s)).toMatch(/^Your coins make exactly \d+¢\. Press Check!$/);
-  tray(s, 1);
-  expect(bubble(s)).toBe('Too much. Take a coin off.');
-  s.tap(`[data-role="table-coin"][data-index="${onTable(s).length - 1}"]`);
-  expect(bubble(s)).toMatch(/^Your coins make exactly/);
-});
-
 test('Pass on a build problem never shows hint text about the old table; it goes straight to one way', () => {
   const s = coin('build');
   s.advance(500);
@@ -172,4 +137,59 @@ test('Pass after a hint also ends on one way, not the stale hint', () => {
   expect(bubble(s)).not.toMatch(/Not enough yet|Try adding|Too much|Try taking/);
   s.advance(5000);
   expect(bubble(s)).toMatch(/^One way: /);
+});
+
+const hintBtn = (s: S) => s.q('[data-action="hint"]') as HTMLButtonElement;
+
+test('Hint says not enough on an empty table; a change dismisses it', () => {
+  const s = coin('build');
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+  tray(s, 1);
+  expect(bubble(s)).toBe('');
+});
+
+test('Hint after any change is a fresh too much / not enough for the table as it is, as often as she asks', () => {
+  const s = coin('build');
+  hint(s);
+  fill(s, Array(8).fill(25));
+  hint(s);
+  expect(bubble(s)).toBe('Too much. Take a coin off.');
+  while (onTable(s).length) s.tap('[data-role="table-coin"][data-index="0"]');
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+  tray(s, 1);
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+});
+
+test('a second Hint with no change names a coin to try when under, or one to take off when over', () => {
+  const under = coin('build');
+  hint(under);
+  hint(under);
+  expect(bubble(under)).toMatch(/^Try adding a (quarter|dime|nickel|penny) \(\d+¢\)\.$/);
+  const over = coin('build');
+  fill(over, Array(8).fill(25));
+  hint(over);
+  hint(over);
+  expect(bubble(over)).toMatch(/^Try taking off the biggest coin\./);
+});
+
+test('after the coin to try the hint is spent until the table changes, and a change brings it back', () => {
+  const s = coin('build');
+  hint(s);
+  hint(s);
+  expect(hintBtn(s).disabled).toBe(true);
+  tray(s, 1);
+  expect(hintBtn(s).disabled).toBe(false);
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+});
+
+test('a hint used earlier still counts after a change dismisses it', () => {
+  const s = coin('build');
+  hint(s);
+  fill(s, greedyCoins(target(s), level(s)));
+  check(s);
+  expect(s.saved.at(-1)!.money.window).toEqual([0.2]); // scored as a hinted problem, not a clean one
 });
