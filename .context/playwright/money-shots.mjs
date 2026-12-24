@@ -1,4 +1,4 @@
-// Layout check for coin problems (2026-12-22): build-an-amount and count-a-pile at levels 1-3, per view.
+// Layout check for coin problems (2026-12-22): build-an-amount and count-a-pile at levels 1-4 (4 = the purse: stack counts, taps until every stack is empty), per view.
 // Fixture: progress v13 (its own key), money ladder at level L (calibrating, so every problem is that level), ?moneyShare=1.
 // Per problem: fresh, 20 coins on the table (build), hint 1, wrong Check, Pass. Checks: no page scroll; the problem, table and
 // coins inside the stage and the viewport; the problem does not move when a hint shows; tray coins and Check >= 44px, inside the
@@ -54,6 +54,15 @@ const check = ([mode, expectTable]) => {
       if (!inside(b, ctl) || !inside(b, view)) out.push('tray coin outside the controls');
       if (!side && b.top < pr.bottom - 1) out.push('tray under the problem');
     }
+    if (prob.dataset.level === "4") {
+      for (const c of tray) {
+        const badge = c.querySelector(".stack");
+        if (!badge) { out.push("a level-4 tray coin has no stack count"); continue; }
+        const bb = r(badge);
+        if (!inside(bb, ctl) || !inside(bb, view)) out.push("a stack count is outside the controls");
+        if (badge.textContent === "×0" && c.getAttribute("aria-disabled") !== "true") out.push("an empty stack is not aria-disabled");
+      }
+    }
     const chk = document.querySelector('[data-action="check"]');
     if (chk) { const b = r(chk); if (b.height < 44 || !inside(b, view)) out.push(`Check ${Math.round(b.height)}px or off-screen`); }
   } else {
@@ -91,7 +100,7 @@ const tap = (page, sel) => page.dispatchEvent(sel, 'pointerdown');
 for (const [name, w, h] of views) {
   const issues = new Set();
   const seen = new Set();
-  for (const level of [1, 2, 3]) for (const mode of ['build', 'count']) {
+  for (const level of [1, 2, 3, 4]) for (const mode of ['build', 'count']) {
     let done = 0;
     for (let seed = 1; done < SEEDS && seed <= SEEDS * 12; seed++) {
       const { ctx, page, errors } = await open(w, h, level, seed);
@@ -104,21 +113,28 @@ for (const [name, w, h] of views) {
       seen.add(`${mode}${level}`);
       add('fresh', await page.evaluate(check, [mode, mode === 'build' ? 0 : null])); await shot('fresh');
       if (mode === 'build') {
-        for (let i = 0; i < 20; i++) await tap(page, '[data-role="tray-coin"][data-value="1"]');
-        await tap(page, '[data-role="tray-coin"][data-value="1"]'); // the 21st does nothing
+        let want = 20;
+        if (level === 4) { // the purse: tap every coin until its stack is empty (one extra tap each does nothing)
+          const stacks = await page.$$eval('[data-role="tray-coin"]', els => els.map(e => [e.dataset.value, +e.querySelector(".stack").textContent.slice(1)]));
+          want = stacks.reduce((a, [, n]) => a + n, 0);
+          for (const [v, n] of stacks) for (let i = 0; i < n + 1; i++) await tap(page, `[data-role="tray-coin"][data-value="${v}"]`);
+        } else {
+          for (let i = 0; i < 20; i++) await tap(page, '[data-role="tray-coin"][data-value="1"]');
+          await tap(page, '[data-role="tray-coin"][data-value="1"]'); // the 21st does nothing
+        }
         await page.waitForTimeout(150);
         const before = await page.$eval('.money-problem', p => { const b = p.getBoundingClientRect(); return [b.top, b.height]; });
-        add('full table', await page.evaluate(check, [mode, 20])); await shot('full');
+        add('full table', await page.evaluate(check, [mode, want])); await shot('full');
         await page.waitForTimeout(500);
         await tap(page, '[data-action="hint"]');
         await page.waitForTimeout(400);
-        add('hint1', await page.evaluate(check, [mode, 20]));
+        add('hint1', await page.evaluate(check, [mode, want]));
         const after = await page.$eval('.money-problem', p => { const b = p.getBoundingClientRect(); return [b.top, b.height]; });
         if (Math.abs(after[0] - before[0]) > 1 || Math.abs(after[1] - before[1]) > 1) add('hint1', [`the problem moved/resized ${before} -> ${after}`]);
         await shot('hint1');
         await tap(page, '[data-action="check"]');
         await page.waitForTimeout(400);
-        add('wrong check', await page.evaluate(check, [mode, 20])); await shot('wrong');
+        add('wrong check', await page.evaluate(check, [mode, want])); await shot('wrong');
       } else {
         await tap(page, '[data-action="hint"]'); await page.waitForTimeout(400);
         add('hint1', await page.evaluate(check, [mode, null])); await shot('hint1');

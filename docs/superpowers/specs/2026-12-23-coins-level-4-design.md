@@ -1,6 +1,6 @@
 # Coins level 4: "your purse" (short design)
 
-Status: DRAFT, awaiting approval. Extends `2026-12-22-coins-design.md` ("Future levels", level 4). Coins levels 1-3 are live.
+Status: BUILT on feat/coins-level-4 (2026-12-24); approved 2026-12-24. Extends `2026-12-22-coins-design.md` ("Future levels", level 4). Coins levels 1-3 are live.
 
 ## Intent
 Level 4 is a puzzle step, not curriculum (BC Gr2 is coins to 100¢; Gr3's real content is dollars and bills, which is levels 5-7). It follows what she does for fun, finding different ways to make an amount, and makes it matter: **you can only use the coins you have.** It also adds planning to a ladder that so far only asks "can you add it up".
