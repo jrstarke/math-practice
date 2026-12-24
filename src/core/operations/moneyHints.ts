@@ -1,5 +1,6 @@
 import { digitsOf } from '../arith';
-import { coinsFor, greedyCoins } from '../money';
+import { coinsFor, passCoins } from '../money';
+import { coinToTry } from '../purse';
 import type { Problem } from '../types';
 import type { Step } from './types';
 
@@ -31,13 +32,16 @@ export function solveMoney(p: Problem, table: readonly number[] = []): Step[] {
   let second: string;
   if (have > m.answer) second = 'Try taking off the biggest coin.';
   else if (have === m.answer) second = 'Press Check when you are ready.';
-  else {
+  else if (m.purse) {
+    const coin = coinToTry(m.purse, table, m.answer);
+    second = coin === null ? "These coins can't make it with what you have. Take one off." : `Try adding a ${NAMES[coin]} (${coin}¢).`;
+  } else {
     const coin = Math.max(...coinsFor(m.level).filter(c => c <= left));
     second = `Try adding a ${NAMES[coin]} (${coin}¢).`;
   }
   return [
     step(first),
     step(second),
-    step(`One way: ${greedyCoins(m.answer, m.level).map(c => `${c}¢`).join(' + ')} = ${m.answer}¢`, { passOnly: true, solved: true }),
+    step(`One way: ${passCoins(m).map(c => `${c}¢`).join(' + ')} = ${m.answer}¢`, { passOnly: true, solved: true }),
   ];
 }

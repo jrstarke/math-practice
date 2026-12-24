@@ -68,3 +68,51 @@ test('solve(p) for a coin problem is solveMoney(p, [])', () => {
   expect(solve(p)).toEqual(solveMoney(p, []));
   expect(solve(p, [], [25])).toEqual(solveMoney(p, [25]));
 });
+
+// ---- Level 4: hints use only the coins in the purse ----
+import type { Purse } from '../types';
+import { purseLeft } from '../purse';
+
+const A: Purse = { 25: 0, 10: 3, 5: 1, 1: 2 };
+const B: Purse = { 25: 1, 10: 1, 5: 0, 1: 3 };
+const purseBuild = (answer: number, purse: Purse): Problem => ({ op: '+', a: 0, b: 0, level: 0, money: { mode: 'build', level: 4, answer, purse } });
+
+test('level 4 hint 2 names a coin from the purse (no quarter when there is none)', () => {
+  expect(solveMoney(purseBuild(37, A), [])[1].text).toBe('Try adding a dime (10¢).');
+  expect(solveMoney(purseBuild(37, A), [10, 10, 10])[1].text).toBe('Try adding a nickel (5¢).');
+  expect(solveMoney(purseBuild(37, A), [])[0].text).toBe('Not enough yet.');
+});
+
+test('level 4 hint 2 says to take one off when what is left cannot finish it', () => {
+  const steps = solveMoney(purseBuild(36, B), [25, 1, 1, 1]);
+  expect(steps[0].text).toBe('Not enough yet.');
+  expect(steps[1].text).toBe("These coins can't make it with what you have. Take one off.");
+});
+
+test('level 4 over and exact keep the same hint 2 as the other levels', () => {
+  expect(solveMoney(purseBuild(37, A), [10, 10, 10, 10])[1].text).toBe('Try taking off the biggest coin.');
+  expect(solveMoney(purseBuild(37, A), [10, 10, 10, 5, 1, 1])[1].text).toBe('Press Check when you are ready.');
+});
+
+test('level 4 step 3 is pass-only and shows a way made of the purse', () => {
+  const s = solveMoney(purseBuild(37, A), [])[2];
+  expect(s.passOnly).toBe(true);
+  expect(s.solved).toBe(true);
+  expect(s.text).toBe('One way: 10¢ + 10¢ + 10¢ + 5¢ + 1¢ + 1¢ = 37¢');
+});
+
+test('level 4 hint 2 never names a coin the purse has used up', () => {
+  const names: Record<number, string> = { 1: 'penny', 5: 'nickel', 10: 'dime', 25: 'quarter' };
+  for (let seed = 1; seed <= 200; seed++) {
+    const p = makeMoneyProblem('build', 4, mulberry32(seed));
+    const purse = p.money!.purse!;
+    for (const table of [[], [1], [10], [25], [5, 5], [10, 10, 1]]) {
+      if (purseLeft(purse, table).some(n => n < 0)) continue;
+      const text = solveMoney(p, table)[1].text;
+      const m = /^Try adding a (\w+)/.exec(text);
+      if (!m) continue;
+      const coin = Number(Object.keys(names).find(k => names[Number(k)] === m[1]));
+      expect(purseLeft(purse, table)[coin as 1 | 5 | 10 | 25]).toBeGreaterThan(0);
+    }
+  }
+});

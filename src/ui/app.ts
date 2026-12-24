@@ -9,7 +9,7 @@ import { isTapProblem } from '../core/blockTables';
 import { decideRobo, initialRoboMemory, welcomeWords, type BigMoment, type RoboOutcome } from '../core/robo';
 import { nextProblem, recordResult, RECENT_LIMIT, type AttemptInput } from '../core/session';
 import { NUMBER_SHARE } from '../core/sense';
-import { greedyCoins, isBuildProblem, MONEY_SHARE, MONEY_TABLE_MAX } from '../core/money';
+import { isBuildProblem, MONEY_SHARE, MONEY_TABLE_MAX, passCoins } from '../core/money';
 import { renderMoneyProblem, renderTray } from './moneyProblemView';
 import { SHAPE_SHARE } from '../core/shapes';
 import { hintLimit, revealState, solve, type RevealState, type Step } from '../core/solver';
@@ -491,7 +491,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const renderFn = problem.money ? renderMoneyProblem : problem.sense ? renderSenseProblem : problem.form ? renderBlockProblem : problem.shape ? renderBlankProblem
       : problem.op === '×' || problem.op === '÷' ? renderHorizontalProblem : renderColumnProblem;
     const building = isBuildProblem(problem);
-    const shownTable = building && (phase === 'passing' || phase === 'passed') ? greedyCoins(problem.money!.answer, problem.money!.level) : table;
+    const shownTable = building && (phase === 'passing' || phase === 'passed') ? passCoins(problem.money!) : table;
     const vm = { problem, entry, ghosts: reveal.ghosts, highlight: reveal.column, phase,
       wrongChoices, dimmed: reveal.dimmed, solved: reveal.solved, table: shownTable };
     renderFn(problemHost, vm);
@@ -693,7 +693,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     phase = 'passing';
     message = '';
     if (isBuildProblem(problem)) { // the table is about to show her one way, so skip to the step that says so
-      steps = solve(problem, [], greedyCoins(problem.money!.answer, problem.money!.level));
+      steps = solve(problem, [], passCoins(problem.money!));
       hintsShown = Math.max(hintsShown, steps.length - 1);
       reveal = revealState(steps, hintsShown);
     }
