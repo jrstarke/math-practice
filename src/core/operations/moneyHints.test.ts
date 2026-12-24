@@ -107,7 +107,7 @@ test('level 4 hint 2 never names a coin the purse has used up', () => {
     const p = makeMoneyProblem('build', 4, mulberry32(seed));
     const purse = p.money!.purse!;
     for (const table of [[], [1], [10], [25], [5, 5], [10, 10, 1]]) {
-      if (purseLeft(purse, table).some(n => n < 0)) continue;
+      if (Object.values(purseLeft(purse, table)).some(n => n < 0)) continue;
       const text = solveMoney(p, table)[1].text;
       const m = /^Try adding a (\w+)/.exec(text);
       if (!m) continue;
