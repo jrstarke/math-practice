@@ -605,3 +605,15 @@ test('targetMs, matchesLevel and maxAnswerLength know coin problems', () => {
   expect(matchesLevel({ ...build, money: { ...build.money!, answer: 101 } })).toBe(false);
   expect(maxAnswerLength(count)).toBe(3);
 });
+
+test('level 3 mastered moves the money ladder up to level 4; at 4 it stays', () => {
+  const p = { ...at4(), money: settled(3, [1, 1, 1, 1]) };
+  expect(record(p, makeMoneyProblem('build', 3, mulberry32(2)), clean).progress.money.level).toBe(4);
+  const top = { ...at4(), money: settled(4, [1, 1, 1, 1]) };
+  expect(record(top, makeMoneyProblem('build', 4, mulberry32(2)), clean).progress.money.level).toBe(4);
+});
+
+test('a level-4 coin problem is not scored while her ladder is at level 3', () => {
+  const p = { ...at4(), money: settled(3, []) };
+  expect(record(p, makeMoneyProblem('build', 4, mulberry32(2)), clean).progress.money).toEqual(p.money);
+});

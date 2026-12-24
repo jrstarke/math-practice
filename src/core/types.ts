@@ -32,9 +32,11 @@ export type Purse = Record<1 | 5 | 10 | 25, number>;
 /** A coin problem. build: make `answer` cents on the table; count: type the total of `pile` (cents per coin). */
 export interface Money {
   mode: MoneyMode;
-  level: 1 | 2 | 3;
+  level: 1 | 2 | 3 | 4;
   answer: number;
   pile?: number[];
+  /** Level 4 build only: how many of each coin she has to use. */
+  purse?: Purse;
 }
 
 /**

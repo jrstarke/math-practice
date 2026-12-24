@@ -1,7 +1,8 @@
 import { MONEY_MAX_STAGE, type OpState } from './adaptive';
+import { canReach, greedyFits, purseWay } from './purse';
 import type { Rng } from './rng';
 import { randInt } from './rng';
-import type { MoneyMode, Problem } from './types';
+import type { Money, MoneyMode, Problem, Purse } from './types';
 
 export { MONEY_MAX_STAGE };
 
@@ -10,6 +11,8 @@ export const COINS = [1, 5, 10, 25] as const;
 
 /** Time within which a first-try answer counts as "quick", per mode. */
 export const MONEY_TARGET_MS: Record<MoneyMode, number> = { build: 15000, count: 10000 };
+/** Level 4 (the purse) is a planning puzzle, so a quick first try gets longer. */
+export const MONEY_PURSE_TARGET_MS = 25000;
 
 /** The share of all problems that are coins; a mastered ladder is drawn this fraction as often. */
 export const MONEY_SHARE = 1 / 6;
@@ -29,7 +32,7 @@ export function rangeFor(level: number): [number, number] {
   return level === 1 ? [6, 30] : level === 2 ? [11, 50] : [26, 100];
 }
 
-const PILE_LENGTH: Record<number, [number, number]> = { 1: [3, 5], 2: [3, 6], 3: [4, 7] };
+const PILE_LENGTH: Record<number, [number, number]> = { 1: [3, 5], 2: [3, 6], 3: [4, 7], 4: [4, 7] };
 
 export function isBuildProblem(p: Problem): boolean {
   return p.money?.mode === 'build';
@@ -61,10 +64,11 @@ function shuffle<T>(items: T[], rng: Rng): T[] {
  */
 export function makeMoneyProblem(mode: MoneyMode, level: number, rng: Rng): Problem {
   if (!Number.isInteger(level) || level < 1 || level > MONEY_MAX_STAGE) throw new Error(`No money problem for level ${level}`);
-  const lv = level as 1 | 2 | 3;
+  const lv = level as 1 | 2 | 3 | 4;
   const [lo, hi] = rangeFor(level);
   const placeholder = { op: '+', a: 0, b: 0, level: 0 } as const;
   if (mode === 'build') {
+    if (level === 4) return makePurseProblem(rng);
     const options: number[] = [];
     for (let v = lo; v <= hi; v++) if (!(COINS as readonly number[]).includes(v)) options.push(v);
     const answer = options[Math.floor(rng() * options.length)];
@@ -90,12 +94,16 @@ export function moneyMatches(p: Problem): boolean {
   if (m === undefined) return false;
   if (p.op !== '+' || p.a !== 0 || p.b !== 0 || p.level !== 0) return false;
   if (p.shape !== undefined || p.form !== undefined || p.c !== undefined || p.sense !== undefined || p.choices !== undefined) return false;
-  if (m.level !== 1 && m.level !== 2 && m.level !== 3) return false;
+  if (m.level !== 1 && m.level !== 2 && m.level !== 3 && m.level !== 4) return false;
+  if (m.purse !== undefined && !(m.mode === 'build' && m.level === 4)) return false;
   if (m.mode !== 'build' && m.mode !== 'count') return false;
   if (!isInt(m.answer)) return false;
   const [lo, hi] = rangeFor(m.level);
   if (m.answer < lo || m.answer > hi) return false;
-  if (m.mode === 'build') return m.pile === undefined && !(COINS as readonly number[]).includes(m.answer);
+  if (m.mode === 'build') {
+    if (m.pile !== undefined || (COINS as readonly number[]).includes(m.answer)) return false;
+    return m.level !== 4 || purseOk(m);
+  }
   const pile = m.pile;
   if (!Array.isArray(pile)) return false;
   const [minN, maxN] = PILE_LENGTH[m.level];
@@ -107,7 +115,7 @@ export function moneyMatches(p: Problem): boolean {
 /** Identity for the repeat check: '' for a non-coin problem. */
 export function moneyKey(p: Problem): string {
   const m = p.money;
-  return m ? `money:${m.mode}:${m.answer}:${(m.pile ?? []).join(',')}` : '';
+  return m ? `money:${m.mode}:${m.answer}:${(m.pile ?? []).join(',')}${m.purse ? ':' + COINS.map(c => `${c}=${m.purse![c as 1 | 5 | 10 | 25]}`).join(',') : ''}` : '';
 }
 
 /** Mastered: at the top level, a full window of 5, mean >= 0.8. */
@@ -119,4 +127,39 @@ export function moneyMastered(s: OpState): boolean {
 /** The draw probability of coin problems out of all problems. */
 export function moneyShareOf(s: OpState, base: number): number {
   return base * (moneyMastered(s) ? MONEY_MASTERED_FACTOR : 1);
+}
+
+const FALLBACK_PURSE: Purse = { 25: 0, 10: 3, 5: 1, 1: 2 };
+
+/**
+ * A level-4 build problem. Up to 100 tries of: a purse (quarters 0-3, dimes 0-4, nickels 0-3, pennies 0-5, drawn in that
+ * order), then how many of each she "will use" (0..count, same order); the amount is what she would use, so it is always
+ * reachable. Accepted when it is 26-100, not a coin value, and the unlimited best way does NOT fit the purse (else the limit
+ * never bites). If no try is accepted, a fixed purse and amount that satisfy every rule, so it always ends.
+ */
+function makePurseProblem(rng: Rng): Problem {
+  const [lo, hi] = rangeFor(4);
+  const make = (answer: number, purse: Purse): Problem => ({ op: '+', a: 0, b: 0, level: 0, money: { mode: 'build', level: 4, answer, purse } });
+  for (let i = 0; i < 100; i++) {
+    const purse: Purse = { 25: randInt(rng, 0, 3), 10: randInt(rng, 0, 4), 5: randInt(rng, 0, 3), 1: randInt(rng, 0, 5) };
+    const use = { 25: randInt(rng, 0, purse[25]), 10: randInt(rng, 0, purse[10]), 5: randInt(rng, 0, purse[5]), 1: randInt(rng, 0, purse[1]) };
+    const answer = 25 * use[25] + 10 * use[10] + 5 * use[5] + use[1];
+    if (answer >= lo && answer <= hi && !(COINS as readonly number[]).includes(answer) && !greedyFits(purse, answer)) return make(answer, purse);
+  }
+  return make(37, FALLBACK_PURSE);
+}
+
+/** The rules for a level-4 build problem's purse: whole counts, at most the table's 20 coins, reachable, and the limit bites. */
+function purseOk(m: Money): boolean {
+  const purse = m.purse;
+  if (purse === undefined || typeof purse !== 'object') return false;
+  const counts = COINS.map(c => purse[c as 1 | 5 | 10 | 25]);
+  if (!counts.every(n => isInt(n) && n >= 0)) return false;
+  if (counts.reduce((a, b) => a + b, 0) > MONEY_TABLE_MAX) return false;
+  return canReach(purse, [], m.answer) && !greedyFits(purse, m.answer);
+}
+
+/** The coins Pass puts on the table: a fewest-coins way from the purse at level 4, else the greedy way. */
+export function passCoins(m: Money): number[] {
+  return m.purse ? purseWay(m.purse, m.answer)! : greedyCoins(m.answer, m.level);
 }

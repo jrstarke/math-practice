@@ -3,7 +3,7 @@ import type { Problem } from './types';
 import { OPS } from './operations/registry';
 import { blockLevelsFor, isTapForm } from './blockTables';
 import { SENSE_TARGET_MS, senseMatches } from './sense';
-import { MONEY_TARGET_MS, moneyMatches } from './money';
+import { MONEY_PURSE_TARGET_MS, MONEY_TARGET_MS, moneyMatches } from './money';
 import { balanceCOk, numberLevelsFor, shapesFor } from './shapeTables';
 
 export const MIN_LEVEL = 1;
@@ -40,7 +40,7 @@ function matchesBlockForm(p: Problem): boolean {
 
 /** Time within which a first-try answer counts as "quick" (spec §4). */
 export function targetMs(p: Problem): number {
-  if (p.money) return MONEY_TARGET_MS[p.money.mode];
+  if (p.money) return p.money.purse ? MONEY_PURSE_TARGET_MS : MONEY_TARGET_MS[p.money.mode];
   if (p.sense) return SENSE_TARGET_MS[p.sense.style];
   return OPS[p.op].targetMs(p);
 }

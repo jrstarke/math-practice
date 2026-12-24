@@ -664,7 +664,7 @@ test('a v13 record with a moved money ladder round-trips', () => {
 });
 
 test.each([
-  ['a money level of 4', { level: 4, window: [], calibrationLeft: 0 }],
+  ['a money level of 5', { level: 5, window: [], calibrationLeft: 0 }],
   ['a money level of 0', { level: 0, window: [], calibrationLeft: 0 }],
   ['no money', undefined],
 ])('a v13 record with %s is rejected and loading falls back to v12', (_, money) => {
@@ -673,4 +673,11 @@ test.each([
   expect(createStore(s).load()).toEqual(defaultProgress());
   s.m.set(V12_STORAGE_KEY, JSON.stringify(v12Record));
   expect(createStore(s).load()).toEqual({ ...v12Record, version: 13, money: freshMoney });
+});
+
+test('a v13 record at money level 4 round-trips (no version bump for level 4)', () => {
+  const s = mem();
+  const p = { ...defaultProgress(), money: { level: 4, window: [1, 1], calibrationLeft: 0 } };
+  createStore(s).save(p);
+  expect(createStore(s).load()).toEqual(p);
 });
