@@ -3,6 +3,7 @@ import type { Problem } from './types';
 import { OPS } from './operations/registry';
 import { blockLevelsFor, isTapForm } from './blockTables';
 import { SENSE_TARGET_MS, senseMatches } from './sense';
+import { DOLLARS_TARGET_MS, dollarsColumns } from './dollars';
 import { MONEY_PURSE_TARGET_MS, MONEY_TARGET_MS, moneyMatches } from './money';
 import { balanceCOk, numberLevelsFor, shapesFor } from './shapeTables';
 
@@ -40,6 +41,7 @@ function matchesBlockForm(p: Problem): boolean {
 
 /** Time within which a first-try answer counts as "quick" (spec §4). */
 export function targetMs(p: Problem): number {
+  if (p.money?.kind === 'dollars') return DOLLARS_TARGET_MS[p.money.mode];
   if (p.money) return p.money.purse ? MONEY_PURSE_TARGET_MS : MONEY_TARGET_MS[p.money.mode];
   if (p.sense) return SENSE_TARGET_MS[p.sense.style];
   return OPS[p.op].targetMs(p);
@@ -50,6 +52,7 @@ export const BLANK_MIN_BOXES = 2;
 
 /** Maximum length of the answer for this problem. */
 export function maxAnswerLength(p: Problem): number {
+  if (p.money?.kind === 'dollars') return dollarsColumns(p.money.level);
   if (p.sense || p.money) return answerColumns(p);
   // A blank shape (and a typed block problem) draws BLANK_MIN_BOXES boxes (more if the answer is longer), and that is
   // all she may type.

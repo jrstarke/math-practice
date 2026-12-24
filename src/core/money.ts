@@ -1,4 +1,5 @@
 import { MONEY_MAX_STAGE, type OpState } from './adaptive';
+import { dollarsKey, dollarsMatches, dollarsWay } from './dollars';
 import { canReach, greedyFits, purseWay } from './purse';
 import type { Rng } from './rng';
 import { randInt } from './rng';
@@ -92,6 +93,8 @@ export function makeMoneyProblem(mode: MoneyMode, level: number, rng: Rng): Prob
 export function moneyMatches(p: Problem): boolean {
   const m = p.money;
   if (m === undefined) return false;
+  if (m.kind === 'dollars') return dollarsMatches(p);
+  if (m.kind !== undefined) return false;
   if (p.op !== '+' || p.a !== 0 || p.b !== 0 || p.level !== 0) return false;
   if (p.shape !== undefined || p.form !== undefined || p.c !== undefined || p.sense !== undefined || p.choices !== undefined) return false;
   if (m.level !== 1 && m.level !== 2 && m.level !== 3 && m.level !== 4) return false;
@@ -115,6 +118,7 @@ export function moneyMatches(p: Problem): boolean {
 /** Identity for the repeat check: '' for a non-coin problem. */
 export function moneyKey(p: Problem): string {
   const m = p.money;
+  if (m && m.kind === 'dollars') return dollarsKey(p);
   return m ? `money:${m.mode}:${m.answer}:${(m.pile ?? []).join(',')}${m.purse ? ':' + COINS.map(c => `${c}=${m.purse![c as 1 | 5 | 10 | 25]}`).join(',') : ''}` : '';
 }
 
@@ -161,5 +165,6 @@ function purseOk(m: Money): boolean {
 
 /** The coins Pass puts on the table: a fewest-coins way from the purse at level 4, else the greedy way. */
 export function passCoins(m: Money): number[] {
+  if (m.kind === 'dollars') return dollarsWay(m.answer, m.level);
   return m.purse ? purseWay(m.purse, m.answer)! : greedyCoins(m.answer, m.level);
 }

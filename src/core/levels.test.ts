@@ -96,3 +96,15 @@ describe('sense problems', () => {
     expect(isTapProblem({ op: '+', a: 1, b: 2, level: 1 })).toBe(false);
   });
 });
+
+describe('dollars problems', () => {
+  const d = (mode: 'build' | 'count', level: 1 | 2 | 3, answer: number, pile?: number[]) =>
+    ({ op: '+', a: 0, b: 0, level: 0, money: { kind: 'dollars', mode, level, answer, ...(pile ? { pile } : {}) } }) as const;
+  test('targetMs', () => {
+    expect(targetMs(d('build', 1, 345) as never)).toBe(20000);
+    expect(targetMs(d('count', 1, 340, [200, 100, 25, 10, 5]) as never)).toBe(15000);
+  });
+  test('maxAnswerLength is the level box count whatever the answer', () => {
+    expect([1, 2, 3].map(l => maxAnswerLength(d('count', l as 1 | 2 | 3, 350, [100]) as never))).toEqual([3, 4, 5]);
+  });
+});

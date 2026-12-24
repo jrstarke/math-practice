@@ -31,6 +31,8 @@ export type Purse = Record<1 | 5 | 10 | 25, number>;
 
 /** A coin problem. build: make `answer` cents on the table; count: type the total of `pile` (cents per coin). */
 export interface Money {
+  /** 'dollars' for a Grade 3 dollars problem (its level is the dollars level 1-3); absent for coins. */
+  kind?: 'dollars';
   mode: MoneyMode;
   level: 1 | 2 | 3 | 4;
   answer: number;

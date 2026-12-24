@@ -175,3 +175,16 @@ test('the level-4 build target time is longer than the others', () => {
   expect(targetMs(base('build', 3, 37))).toBe(15000);
   expect(targetMs(base('count', 3, 41, [25, 10, 5, 1]))).toBe(10000);
 });
+
+// ---- Dollars delegation ----
+import { dollarsWay } from './dollars';
+const dbuild = (answer: number, level: 1 | 2 | 3): Problem => ({ op: '+', a: 0, b: 0, level: 0, money: { kind: 'dollars', mode: 'build', level, answer } });
+
+test('moneyMatches, moneyKey and passCoins know dollars problems', () => {
+  expect(moneyMatches(dbuild(345, 1))).toBe(true);
+  expect(moneyMatches(dbuild(200, 1))).toBe(false);
+  expect(moneyMatches({ ...dbuild(345, 1), money: { ...dbuild(345, 1).money!, kind: 'x' as never } })).toBe(false);
+  expect(moneyKey(dbuild(345, 1)).startsWith('dollars:')).toBe(true);
+  expect(moneyKey(base('build', 2, 31))).toBe('money:build:31:');
+  expect(passCoins(dbuild(345, 1).money!)).toEqual(dollarsWay(345, 1));
+});
