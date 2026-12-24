@@ -564,3 +564,11 @@ button.coin:active { transform: translateY(2px); box-shadow: 0 1px 0 #aab3be; }
 .tray[hidden] { display: none; }
 .action.check { grid-column: 1 / -1; background: var(--accent); color: #fff; box-shadow: 0 4px 0 #c97300; }
 @media (max-height: 760px), (max-width: 600px) { .tray { --coin: 52px; } }
+/* Level 4 purse: a stack count on each tray coin (inside the button, so the tap target does not change); an empty stack is dimmed. */
+.tray .coin { position: relative; }
+.coin .stack {
+  position: absolute; right: -4px; bottom: -6px; min-width: 1.6em; padding: 0 5px; box-sizing: border-box;
+  border-radius: 999px; background: #fff; color: var(--ink, #222); border: 2px solid var(--key-shadow);
+  font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; pointer-events: none;
+}
+.coin.empty { opacity: 0.35; }

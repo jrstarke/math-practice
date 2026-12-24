@@ -1,4 +1,5 @@
 import { coinsFor } from '../core/money';
+import type { Purse } from '../core/types';
 import { el } from './dom';
 import { answerBoxes } from './answerBoxes';
 import type { ProblemViewModel } from './problemView';
@@ -31,7 +32,19 @@ export function renderMoneyProblem(container: HTMLElement, vm: ProblemViewModel)
   container.replaceChildren(root);
 }
 
-/** Fill the tray: one coin button per coin of the level; a tap puts one more on the table. */
-export function renderTray(host: HTMLElement, level: number): void {
-  host.replaceChildren(...coinsFor(level).map(v => coin(v, 'button', { 'data-role': 'tray-coin' })));
+/**
+ * Fill the tray: one coin button per coin of the level; a tap puts one more on the table. With a purse (level 4) each coin
+ * shows how many are left; a stack at 0 stays, dimmed, and the app ignores a tap on it.
+ */
+export function renderTray(host: HTMLElement, level: number, left?: Purse): void {
+  host.replaceChildren(...coinsFor(level).map(v => {
+    const b = coin(v, 'button', { 'data-role': 'tray-coin' });
+    if (left) {
+      const n = Math.max(0, left[v as 1 | 5 | 10 | 25]);
+      b.setAttribute('aria-label', `${NAMES[v]}, ${v} cents, ${n} left`);
+      b.append(el('span', { class: 'stack', 'data-role': 'stack' }, `×${n}`));
+      if (n === 0) { b.classList.add('empty'); b.setAttribute('aria-disabled', 'true'); }
+    }
+    return b;
+  }));
 }

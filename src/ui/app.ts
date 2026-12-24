@@ -10,6 +10,7 @@ import { decideRobo, initialRoboMemory, welcomeWords, type BigMoment, type RoboO
 import { nextProblem, recordResult, RECENT_LIMIT, type AttemptInput } from '../core/session';
 import { NUMBER_SHARE } from '../core/sense';
 import { isBuildProblem, MONEY_SHARE, MONEY_TABLE_MAX, passCoins } from '../core/money';
+import { purseLeft } from '../core/purse';
 import { renderMoneyProblem, renderTray } from './moneyProblemView';
 import { SHAPE_SHARE } from '../core/shapes';
 import { hintLimit, revealState, solve, type RevealState, type Step } from '../core/solver';
@@ -498,7 +499,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const tapping = isTapProblem(problem);
     if (tapping) renderChoices(choicesHost, vm); else choicesHost.replaceChildren();
     choicesHost.hidden = !tapping;
-    if (building) renderTray(trayHost, problem.money!.level); else trayHost.replaceChildren();
+    if (building) renderTray(trayHost, problem.money!.level, problem.money!.purse && purseLeft(problem.money!.purse, shownTable)); else trayHost.replaceChildren();
     trayHost.hidden = !building;
     pad.hidden = tapping || building;
     totalEl.textContent = `⭐ ${progress.total}`;
@@ -628,6 +629,8 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
   /** A coin build problem: a tray tap puts one more coin on the table (up to MONEY_TABLE_MAX). */
   function addCoin(value: number) {
     if (phase !== 'answering' || !isBuildProblem(problem) || table.length >= MONEY_TABLE_MAX) return;
+    const purse = problem.money!.purse;
+    if (purse && purseLeft(purse, table)[value as 1 | 5 | 10 | 25] <= 0) return; // that stack is empty
     unlockNote = '';
     robo.calm();
     endGreeting();

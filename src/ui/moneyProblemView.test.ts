@@ -30,3 +30,20 @@ test('renderTray draws the level coins', () => {
   renderTray(host, 3);
   expect(host.querySelectorAll('[data-role="tray-coin"]')).toHaveLength(4);
 });
+
+test('renderTray with a purse shows a stack count on each coin and dims the empty ones', () => {
+  const host = document.createElement('div');
+  renderTray(host, 4, { 25: 0, 10: 3, 5: 1, 1: 2 });
+  const coins = [...host.querySelectorAll<HTMLElement>('[data-role="tray-coin"]')];
+  expect(coins.map(c => c.dataset.value)).toEqual(['1', '5', '10', '25']);
+  expect(coins.map(c => c.querySelector('[data-role="stack"]')!.textContent)).toEqual(['×2', '×1', '×3', '×0']);
+  expect(coins.map(c => c.classList.contains('empty'))).toEqual([false, false, false, true]);
+  expect(coins.map(c => c.getAttribute('aria-disabled'))).toEqual([null, null, null, 'true']);
+  expect(coins[3].getAttribute('aria-label')).toBe('quarter, 25 cents, 0 left');
+});
+
+test('renderTray without a purse has no stack counts', () => {
+  const host = document.createElement('div');
+  renderTray(host, 3);
+  expect(host.querySelector('[data-role="stack"]')).toBeNull();
+});

@@ -193,3 +193,99 @@ test('a hint used earlier still counts after a change dismisses it', () => {
   check(s);
   expect(s.saved.at(-1)!.money.window).toEqual([0.2]); // scored as a hinted problem, not a clean one
 });
+
+// ---- Level 4: the purse ----
+import { canReach } from '../core/purse';
+import type { Purse } from '../core/types';
+
+/** The first seed whose first problem is a level-4 build problem (a purse). */
+function purseGame(): S {
+  for (let seed = 1; seed < 600; seed++) {
+    const s = setup(seed, { moneyShare: 1 }, calibrated(4));
+    if (s.q('.money-problem[data-mode="build"][data-level="4"]')) return s;
+    s.app.destroy();
+  }
+  throw new Error('no seed gave a level-4 build problem');
+}
+const stackOf = (s: S, v: number) => Number(s.q(`[data-role="tray-coin"][data-value="${v}"] [data-role="stack"]`)!.textContent!.replace('×', ''));
+const purseOf = (s: S): Purse => ({ 1: stackOf(s, 1), 5: stackOf(s, 5), 10: stackOf(s, 10), 25: stackOf(s, 25) });
+const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+test('a tray tap moves a coin from its stack to the table, and a table tap puts it back', () => {
+  const s = purseGame();
+  const v = ([25, 10, 5, 1] as const).find(c => stackOf(s, c) > 0)!;
+  const before = stackOf(s, v);
+  tray(s, v);
+  expect(stackOf(s, v)).toBe(before - 1);
+  expect(onTable(s)).toEqual([v]);
+  s.tap('[data-role="table-coin"][data-index="0"]');
+  expect(stackOf(s, v)).toBe(before);
+  expect(onTable(s)).toEqual([]);
+});
+
+test('a stack at 0 does nothing when tapped: no coin, no wrong answer', () => {
+  const s = purseGame();
+  const v = ([25, 10, 5, 1] as const).find(c => stackOf(s, c) > 0)!;
+  const n = stackOf(s, v);
+  for (let i = 0; i < n + 3; i++) tray(s, v);
+  expect(onTable(s)).toEqual(Array(n).fill(v));
+  expect(stackOf(s, v)).toBe(0);
+  expect(s.q(`[data-role="tray-coin"][data-value="${v}"]`)!.getAttribute('aria-disabled')).toBe('true');
+  expect(s.q('[data-role="message"]')!.textContent).toBe('');
+});
+
+test('the stacks always equal the purse minus the table, through a hint and a resize', () => {
+  const s = purseGame();
+  const start = purseOf(s);
+  const coins = ([25, 10, 5, 1] as const).filter(c => start[c] > 0).slice(0, 2);
+  fill(s, coins);
+  hint(s);
+  window.dispatchEvent(new Event('resize'));
+  const left = purseOf(s);
+  for (const c of [1, 5, 10, 25] as const) expect(left[c]).toBe(start[c] - coins.filter(x => x === c).length);
+});
+
+test('Pass at level 4 fills the table with a way made of the purse; Next starts empty with fresh stacks', () => {
+  const s = purseGame();
+  const start = purseOf(s);
+  s.advance(500);
+  s.tap('[data-action="pass"]');
+  s.advance(5000);
+  const way = onTable(s);
+  expect(total(way)).toBe(target(s));
+  for (const c of [1, 5, 10, 25] as const) expect(way.filter(x => x === c).length).toBeLessThanOrEqual(start[c]);
+  expect(bubble(s)).toMatch(/^One way: /);
+  s.tap('[data-action="next"]');
+  s.advance(ADVANCE_MS);
+  expect(onTable(s)).toEqual([]);
+  expect(total(Object.values(purseOf(s)))).toBeGreaterThan(0);
+});
+
+test('a table that cannot reach the amount gets "Not enough yet." then the take-one-off message', () => {
+  for (let seed = 1; seed < 400; seed++) {
+    const s = setup(seed, { moneyShare: 1 }, calibrated(4));
+    if (!s.q('.money-problem[data-mode="build"][data-level="4"]')) { s.app.destroy(); continue; }
+    const purse = purseOf(s);
+    const goal = target(s);
+    let stuck: number[] | null = null;
+    for (let q = 0; q <= purse[25] && !stuck; q++) for (let d = 0; d <= purse[10] && !stuck; d++) for (let n = 0; n <= purse[5] && !stuck; n++) for (let p = 0; p <= purse[1] && !stuck; p++) {
+      const t = [...Array(q).fill(25), ...Array(d).fill(10), ...Array(n).fill(5), ...Array(p).fill(1)];
+      if (t.length > 0 && total(t) < goal && !canReach(purse, t, goal)) stuck = t;
+    }
+    if (!stuck) { s.app.destroy(); continue; }
+    fill(s, stuck);
+    hint(s);
+    expect(bubble(s)).toBe('Not enough yet.');
+    hint(s);
+    expect(bubble(s)).toBe("These coins can't make it with what you have. Take one off.");
+    return;
+  }
+  throw new Error('no seed gave a stuck table');
+});
+
+test('Check on an empty level-4 table is ignored', () => {
+  const s = purseGame();
+  check(s);
+  expect(s.saved).toHaveLength(0);
+  expect(s.q('[data-role="message"]')!.textContent).toBe('');
+});
