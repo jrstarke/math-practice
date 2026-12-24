@@ -1,6 +1,6 @@
 # Dollars (Grade 3 money): a second money ladder
 
-Status: DRAFT, awaiting builder check and user approval. Follows `2026-12-22-coins-design.md` (coins levels 1-3) and `2026-12-23-coins-level-4-design.md` (the purse). Research: `docs/research/2026-12-22-coins-and-money.md`.
+Status: DRAFT, builder check done (2026-12-24: nothing important left), awaiting user approval. Follows `2026-12-22-coins-design.md` (coins levels 1-3) and `2026-12-23-coins-level-4-design.md` (the purse). Research: `docs/research/2026-12-22-coins-and-money.md`.
 
 ## Intent
 Coins (levels 1-4) are the BC Grade 2 skill: mixed coins to 100¢. **Dollars is the Grade 3 skill**: "fluency with coins and bills to $100, totalling mixed coins and bills, different combinations making the same amount". Her arithmetic is already Grade 3-4 (mult 5, div 6) and she enjoys build-an-amount (the Duolingo "make 0.27" moment). Dollars keeps that game and grows the money: loonie and toonie, then bills, to $100.
@@ -26,7 +26,7 @@ All amounts are multiples of 5¢ (cash rounds to 5¢; user decision) and **never
 |---|---|---|---|
 | Dollars 1 | nickel, dime, quarter, loonie, toonie | $1.05-$5.00 | 3-6 pieces |
 | Dollars 2 | + $5, $10, $20 bills (second row) | $5.05-$50.00 | 4-7 pieces |
-| Dollars 3 | + $50, $100 bills | $20.05-$100.00 | 4-7 pieces |
+| Dollars 3 | + $50, $100 bills | $20.05-$100.00 (build stops at $99.95: $100.00 is the $100 bill, so the rule excludes it) | 4-7 pieces (a pile may total $100.00) |
 
 Count piles are shuffled, and their total is in the level's range and a multiple of 5¢. The answer boxes per level are fixed (3, 4, 5 digits, so $100.00 = 10000 fits): the box count never changes with the particular answer. The typed-answer limit for a dollars problem is that number (the global `MAX_ANSWER` of 4 stays for the arithmetic).
 
@@ -66,6 +66,7 @@ Art for loonie, toonie and bills (bills are drawn rectangles tinted like the rea
 
 ## My calls (correct them if wrong)
 - The three ranges and tray contents above; pile lengths; count share 1/4; the share formula.
+- $100.00 can be a count-pile total but never a build target (the "never one piece" rule wins; the builder check noticed the clash). Likewise $5.00 is a valid build target at Dollars 1 (no $5 bill there) but not at Dollars 2-3.
 - The typed-answer limit per level (3/4/5 digits) and fixed box counts.
 - Dollars level 1 starts every new profile; no welcome.
 - A Coins row and a Dollars row in the hidden progress panel (it shows neither coins nor money today; small, and we need to see the ladder).
