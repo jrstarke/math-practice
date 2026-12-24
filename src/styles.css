@@ -555,7 +555,7 @@ button.coin:active { transform: translateY(2px); box-shadow: 0 1px 0 #aab3be; }
   width: 100%; min-height: calc(var(--coin) * 1.3 + 16px); padding: 8px;
   border: 3px dashed var(--key-shadow); border-radius: 18px; box-sizing: border-box;
 }
-.coin-table:has(.coin:nth-child(9)) { --coin: min(30px, 7cqw); gap: 4px; }
+.coin-table:has(> :nth-child(9)) { --coin: min(30px, 7cqw); gap: 4px; }
 .coin-pile { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .money-tail { display: inline-flex; align-items: center; gap: 0.4em; white-space: nowrap; font-size: calc(var(--cell, 64px) * 0.7); font-weight: 800; }
 .money-tail .eq { color: var(--accent); }
@@ -572,3 +572,23 @@ button.coin:active { transform: translateY(2px); box-shadow: 0 1px 0 #aab3be; }
   font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; pointer-events: none;
 }
 .coin.empty { opacity: 0.35; }
+/* Dollars (Grade 3): the loonie and toonie are bigger round coins; bills are rectangles tinted like the real ones. The tray is a
+   row of coins and, from dollars level 2, a row of bills. */
+.coin-100 { --k: 1.3; background: #e6c765; border-color: #b8962f; box-shadow: 0 3px 0 #b8962f; }
+.coin-200 { --k: 1.4; background: #d9dfe6; border: 4px solid #e6c765; box-shadow: 0 3px 0 #b8962f; }
+.bill {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: calc(var(--coin, 48px) * 1.35); height: calc(var(--coin, 48px) * 0.85); padding: 0; border-radius: 6px;
+  font: inherit; font-weight: 800; font-size: calc(var(--coin, 48px) * 0.34); line-height: 1; color: #2a2a2a;
+  border: 3px solid rgba(0, 0, 0, 0.25); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+button.bill { cursor: pointer; }
+button.bill:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.bill-500 { background: #8fb4e3; }
+.bill-1000 { background: #b79ad6; }
+.bill-2000 { background: #98cfa4; }
+.bill-5000 { background: #e79a94; }
+.bill-10000 { background: #cfae86; }
+.tray:has(.tray-row) { flex-direction: column; align-items: stretch; gap: 6px; --coin: 46px; }
+.tray-row { display: flex; justify-content: space-around; align-items: flex-end; gap: 6px; }
+.tray .bill { min-height: 44px; }

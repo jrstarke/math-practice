@@ -47,3 +47,52 @@ test('renderTray without a purse has no stack counts', () => {
   renderTray(host, 3);
   expect(host.querySelector('[data-role="stack"]')).toBeNull();
 });
+
+// ---- Dollars ----
+const dollarsBuild: Problem = { op: '+', a: 0, b: 0, level: 0, money: { kind: 'dollars', mode: 'build', level: 2, answer: 345 } };
+const rowValues = (row: Element) => [...row.querySelectorAll<HTMLElement>('[data-role="tray-coin"]')].map(c => Number(c.dataset.value));
+
+test('a dollars tray is one row at level 1, coins and bills in two rows from level 2', () => {
+  const host = document.createElement('div');
+  renderTray(host, 1, undefined, 'dollars');
+  expect([...host.querySelectorAll('.tray-row')].map(rowValues)).toEqual([[5, 10, 25, 100, 200]]);
+  renderTray(host, 2, undefined, 'dollars');
+  expect([...host.querySelectorAll('.tray-row')].map(rowValues)).toEqual([[5, 10, 25, 100, 200], [500, 1000, 2000]]);
+  renderTray(host, 3, undefined, 'dollars');
+  expect(host.querySelectorAll('[data-role="tray-coin"]')).toHaveLength(10);
+  expect(rowValues(host.querySelectorAll('.tray-row')[1])).toEqual([500, 1000, 2000, 5000, 10000]);
+});
+
+test('dollars pieces: faces, bills as rectangles, accessible names; the coin tray is unchanged', () => {
+  const host = document.createElement('div');
+  renderTray(host, 3, undefined, 'dollars');
+  const piece = (v: number) => host.querySelector<HTMLElement>(`[data-role="tray-coin"][data-value="${v}"]`)!;
+  expect(piece(5).textContent).toBe('5¢');
+  expect(piece(100).textContent).toBe('$1');
+  expect(piece(200).textContent).toBe('$2');
+  expect(piece(2000).textContent).toBe('$20');
+  expect(piece(100).getAttribute('aria-label')).toBe('loonie, $1.00');
+  expect(piece(2000).getAttribute('aria-label')).toBe('$20 bill, $20');
+  expect(piece(2000).classList.contains('bill')).toBe(true);
+  expect(piece(100).classList.contains('bill')).toBe(false);
+  renderTray(host, 3);
+  expect(host.querySelector('.tray-row')).toBeNull();
+  expect(host.querySelector('[data-role="tray-coin"][data-value="1"]')!.getAttribute('aria-label')).toBe('penny, 1 cents');
+});
+
+test('a dollars build asks for the amount in dollars and draws bills on the table', () => {
+  const host = document.createElement('div');
+  renderMoneyProblem(host, vm(dollarsBuild, [2000, 100, 25]));
+  expect(host.textContent).toContain('Make $3.45');
+  const root = host.querySelector('.money-problem')!;
+  expect(root.getAttribute('data-kind')).toBe('dollars');
+  expect(root.getAttribute('data-answer')).toBe('345');
+  expect([...host.querySelectorAll<HTMLElement>('[data-role="table-coin"]')].map(c => [c.dataset.index, c.dataset.value])).toEqual([['0', '2000'], ['1', '100'], ['2', '25']]);
+  expect(host.querySelector('[data-role="table-coin"][data-value="2000"]')!.classList.contains('bill')).toBe(true);
+});
+
+test('a coin problem has no data-kind', () => {
+  const host = document.createElement('div');
+  renderMoneyProblem(host, vm(build));
+  expect(host.querySelector('.money-problem')!.hasAttribute('data-kind')).toBe(false);
+});

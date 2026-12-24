@@ -501,7 +501,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     const tapping = isTapProblem(problem);
     if (tapping) renderChoices(choicesHost, vm); else choicesHost.replaceChildren();
     choicesHost.hidden = !tapping;
-    if (building) renderTray(trayHost, problem.money!.level, problem.money!.purse && purseLeft(problem.money!.purse, shownTable)); else trayHost.replaceChildren();
+    if (building) renderTray(trayHost, problem.money!.level, problem.money!.purse && purseLeft(problem.money!.purse, shownTable), problem.money!.kind); else trayHost.replaceChildren();
     trayHost.hidden = !building;
     pad.hidden = tapping || building;
     totalEl.textContent = `⭐ ${progress.total}`;

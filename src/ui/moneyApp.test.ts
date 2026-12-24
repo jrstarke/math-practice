@@ -290,3 +290,83 @@ test('Check on an empty level-4 table is ignored', () => {
   expect(s.saved).toHaveLength(0);
   expect(s.q('[data-role="message"]')!.textContent).toBe('');
 });
+
+// ---- Dollars (build) ----
+import { dollarsWay } from '../core/dollars';
+
+/** A progress with dollars on and her dollars ladder settled at `level`. */
+const dollarsProgress = (level: number): Progress => ({
+  ...defaultProgress(), dollarsOn: true, money: { level: 3, window: [], calibrationLeft: 0 }, dollars: { level, window: [], calibrationLeft: 0 },
+});
+/** The first seed whose first problem is a dollars problem of the wanted mode and level. */
+function dollarsGame(mode: 'build' | 'count', level: number): S {
+  for (let seed = 1; seed < 800; seed++) {
+    const s = setup(seed, { moneyShare: 1 }, dollarsProgress(level));
+    if (s.q(`.money-problem[data-kind="dollars"][data-mode="${mode}"][data-level="${level}"]`)) return s;
+    s.app.destroy();
+  }
+  throw new Error(`no seed gave a dollars ${mode} problem at level ${level}`);
+}
+
+test('dollars build: tray taps put pieces on the table in order, a table tap takes one off, no total is shown', () => {
+  const s = dollarsGame('build', 2);
+  fill(s, [2000, 100, 25]);
+  expect(onTable(s)).toEqual([2000, 100, 25]);
+  s.tap('[data-role="table-coin"][data-index="1"]');
+  expect(onTable(s)).toEqual([2000, 25]);
+  expect(s.q('.money-problem')!.textContent).not.toMatch(/so far|total/i);
+});
+
+test('dollars build: the right amount by the usual way and by an odd route is right; the wrong amount is not', () => {
+  const s = dollarsGame('build', 1);
+  const way = dollarsWay(target(s), 1);
+  const i = way.findIndex(v => v === 100 || v === 200);
+  const odd = [...way.slice(0, i), ...(way[i] === 200 ? [100, 100] : [25, 25, 25, 25]), ...way.slice(i + 1)];
+  fill(s, [...odd, 5]);
+  check(s);
+  expect(s.saved).toHaveLength(0);
+  s.tap(`[data-role="table-coin"][data-index="${odd.length}"]`);
+  check(s);
+  expect(s.saved).toHaveLength(1);
+});
+
+test('dollars build: Check on an empty table is ignored, and the table holds at most 20 pieces', () => {
+  const s = dollarsGame('build', 1);
+  check(s);
+  expect(s.saved).toHaveLength(0);
+  for (let i = 0; i < 25; i++) tray(s, 5);
+  expect(onTable(s)).toHaveLength(MONEY_TABLE_MAX);
+});
+
+test('dollars build hints: not enough, a change dismisses it, a second press with no change names a piece', () => {
+  const s = dollarsGame('build', 2);
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+  tray(s, 5);
+  expect(bubble(s)).toBe('');
+  hint(s);
+  expect(bubble(s)).toBe('Not enough yet.');
+  hint(s);
+  expect(bubble(s)).toMatch(/^Try adding a /);
+});
+
+test('dollars build: Pass fills the table with the largest-first way and says so; Next starts empty', () => {
+  const s = dollarsGame('build', 2);
+  fill(s, [5]);
+  s.advance(500);
+  s.tap('[data-action="pass"]');
+  s.advance(5000);
+  expect(onTable(s)).toEqual(dollarsWay(target(s), 2));
+  expect(bubble(s)).toMatch(/^One way: \$/);
+  s.tap('[data-action="next"]');
+  s.advance(ADVANCE_MS);
+  expect(onTable(s)).toEqual([]);
+});
+
+test('dollars build: her pieces survive a re-render and a resize', () => {
+  const s = dollarsGame('build', 3);
+  fill(s, [5000, 25]);
+  hint(s);
+  window.dispatchEvent(new Event('resize'));
+  expect(onTable(s)).toEqual([5000, 25]);
+});
