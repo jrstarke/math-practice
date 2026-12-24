@@ -34,3 +34,11 @@ test('rows show the number-sense ladders, with calibration while it lasts', () =
   const p = { ...defaultProgress(), numbers: { skip: { level: 3, window: [], calibrationLeft: 0 }, place: defaultProgress().numbers.place } };
   expect(Object.fromEntries(debugRows(p))['Skip-counting']).toBe('stage 3');
 });
+
+test('debugRows shows the coin and dollars ladders', () => {
+  const rows = Object.fromEntries(debugRows(defaultProgress()));
+  expect(rows['Coins']).toBe('level 2, calibrating 10 left');
+  expect(rows['Dollars']).toBe('not started yet');
+  const on = Object.fromEntries(debugRows({ ...defaultProgress(), dollarsOn: true, dollars: { level: 2, window: [], calibrationLeft: 0 } }));
+  expect(on['Dollars']).toBe('level 2');
+});

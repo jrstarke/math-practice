@@ -1919,7 +1919,7 @@ describe('the hidden progress panel (long-press on mute)', () => {
     s.advance(DEBUG_HOLD_MS);
     s.tap('[data-role="debug-copy"]');
     expect(copyText).toHaveBeenCalledOnce();
-    expect(JSON.parse(copyText.mock.calls[0][0]).version).toBe(13);
+    expect(JSON.parse(copyText.mock.calls[0][0]).version).toBe(14);
     expect(s.q('[data-role="debug-panel"]')).not.toBeNull();
     s.tap('[data-role="debug-panel"]');
     expect(s.q('[data-role="debug-panel"]')).toBeNull();

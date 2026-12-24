@@ -1,4 +1,4 @@
-import { BLOCK_MAX_STAGE, initialOpState, MONEY_MAX_STAGE, SENSE_MAX_STAGE, SHAPE_MAX_STAGE } from './core/adaptive';
+import { BLOCK_MAX_STAGE, DOLLARS_MAX_STAGE, initialOpState, MONEY_MAX_STAGE, SENSE_MAX_STAGE, SHAPE_MAX_STAGE } from './core/adaptive';
 import { initialDayStreak, type DayStreak } from './core/days';
 import { isValidWorld, initialWorld, repairWorld } from './core/world';
 import { defaultProgress, type OpKey, type Progress } from './core/progress';
@@ -7,7 +7,8 @@ import { defaultProgress, type OpKey, type Progress } from './core/progress';
  * Each version lives under its own key, so an older build never reads a newer record and resets her progress.
  * Older keys are read once to migrate and never written, so a rollback still finds the last save it understands.
  */
-export const STORAGE_KEY = 'math-practice-progress-v13';
+export const STORAGE_KEY = 'math-practice-progress-v14';
+export const V13_STORAGE_KEY = 'math-practice-progress-v13';
 export const V12_STORAGE_KEY = 'math-practice-progress-v12';
 export const V11_STORAGE_KEY = 'math-practice-progress-v11';
 export const V10_STORAGE_KEY = 'math-practice-progress-v10';
@@ -50,8 +51,10 @@ function hasValidCommonFields(x: Record<string, unknown>): boolean {
     && typeof x.installTipShown === 'boolean';
 }
 
+/** v14 added the dollars ladder and its unlock flag. */
+type ProgressV13 = Omit<Progress, 'version' | 'dollars' | 'dollarsOn'> & { version: 13 };
 /** v13 added the coin ladder. */
-type ProgressV12 = Omit<Progress, 'version' | 'money'> & { version: 12 };
+type ProgressV12 = Omit<ProgressV13, 'version' | 'money'> & { version: 12 };
 /** v12 added the number-sense ladders. */
 type ProgressV11 = Omit<ProgressV12, 'version' | 'numbers'> & { version: 11 };
 /** v11 added the block-problem ladders. */
@@ -190,9 +193,15 @@ function isValidProgressV12(x: unknown): x is ProgressV12 {
     && isValidWorld(x.world) && isValidShapes(x.shapes) && isValidBlocks(x.blocks) && isValidNumbers(x.numbers);
 }
 
-export function isValidProgress(x: unknown): x is Progress {
+function isValidProgressV13(x: unknown): x is ProgressV13 {
   return isObj(x) && x.version === 13 && hasValidV6Fields(x) && isValidDayStreak(x.day) && isValidHiddenAt(x.hiddenAt)
     && isValidWorld(x.world) && isValidShapes(x.shapes) && isValidBlocks(x.blocks) && isValidNumbers(x.numbers) && isValidOpState(x.money, MONEY_MAX_STAGE);
+}
+
+export function isValidProgress(x: unknown): x is Progress {
+  return isObj(x) && x.version === 14 && hasValidV6Fields(x) && isValidDayStreak(x.day) && isValidHiddenAt(x.hiddenAt)
+    && isValidWorld(x.world) && isValidShapes(x.shapes) && isValidBlocks(x.blocks) && isValidNumbers(x.numbers) && isValidOpState(x.money, MONEY_MAX_STAGE)
+    && isValidOpState(x.dollars, DOLLARS_MAX_STAGE) && typeof x.dollarsOn === 'boolean';
 }
 
 /** Fields v6 to v12 share. */
@@ -270,8 +279,13 @@ function upgradeV11(p: ProgressV11): ProgressV12 {
 }
 
 /** v12 players start the coin ladder at level 2 (she knows the coins), calibrating. */
-function upgradeV12(p: ProgressV12): Progress {
+function upgradeV12(p: ProgressV12): ProgressV13 {
   return { ...p, version: 13, money: { ...initialOpState(), level: 2 } };
+}
+
+/** v13 players start the dollars ladder at level 1, calibrating; it is on only if the coin ladder already reached level 3. */
+function upgradeV13(p: ProgressV13): Progress {
+  return { ...p, version: 14, dollars: initialOpState(), dollarsOn: p.money.level >= 3 };
 }
 
 function readJson(storage: KV, key: string): unknown {
@@ -290,34 +304,37 @@ export function createStore(storage: KV | null): ProgressStore {
         const raw = readJson(storage, STORAGE_KEY);
         const current = isObj(raw) && 'world' in raw ? { ...raw, world: repairWorld(raw.world) } : raw;
         if (isValidProgress(current)) return current;
+        const rawV13 = readJson(storage, V13_STORAGE_KEY);
+        const v13 = isObj(rawV13) && 'world' in rawV13 ? { ...rawV13, world: repairWorld(rawV13.world) } : rawV13;
+        if (isValidProgressV13(v13)) return upgradeV13(v13);
         const rawV12 = readJson(storage, V12_STORAGE_KEY);
         const v12 = isObj(rawV12) && 'world' in rawV12 ? { ...rawV12, world: repairWorld(rawV12.world) } : rawV12;
-        if (isValidProgressV12(v12)) return upgradeV12(v12);
+        if (isValidProgressV12(v12)) return upgradeV13(upgradeV12(v12));
         const rawV11 = readJson(storage, V11_STORAGE_KEY);
         const v11 = isObj(rawV11) && 'world' in rawV11 ? { ...rawV11, world: repairWorld(rawV11.world) } : rawV11;
-        if (isValidProgressV11(v11)) return upgradeV12(upgradeV11(v11));
+        if (isValidProgressV11(v11)) return upgradeV13(upgradeV12(upgradeV11(v11)));
         const rawV10 = readJson(storage, V10_STORAGE_KEY);
         const v10 = isObj(rawV10) && 'world' in rawV10 ? { ...rawV10, world: repairWorld(rawV10.world) } : rawV10;
-        if (isValidProgressV10(v10)) return upgradeV12(upgradeV11(upgradeV10(v10)));
+        if (isValidProgressV10(v10)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(v10))));
         const rawV9 = readJson(storage, V9_STORAGE_KEY);
         const v9 = isObj(rawV9) && 'world' in rawV9 ? { ...rawV9, world: repairWorld(rawV9.world) } : rawV9;
-        if (isValidProgressV9(v9)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(v9))));
+        if (isValidProgressV9(v9)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(v9)))));
         const v8 = readJson(storage, V8_STORAGE_KEY);
-        if (isValidProgressV8(v8)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(v8)))));
+        if (isValidProgressV8(v8)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(v8))))));
         const v7 = readJson(storage, V7_STORAGE_KEY);
-        if (isValidProgressV7(v7)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(v7))))));
+        if (isValidProgressV7(v7)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(v7)))))));
         const v6 = readJson(storage, V6_STORAGE_KEY);
-        if (isValidProgressV6(v6)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(v6)))))));
+        if (isValidProgressV6(v6)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(v6))))))));
         const v5 = readJson(storage, V5_STORAGE_KEY);
-        if (isValidProgressV5(v5)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(v5))))))));
+        if (isValidProgressV5(v5)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(v5)))))))));
         const v4 = readJson(storage, V4_STORAGE_KEY);
-        if (isValidProgressV4(v4)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(v4)))))))));
+        if (isValidProgressV4(v4)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(v4))))))))));
         const v3 = readJson(storage, V3_STORAGE_KEY);
-        if (isValidProgressV3(v3)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(upgradeV3(v3))))))))));
+        if (isValidProgressV3(v3)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(upgradeV3(v3)))))))))));
         const v2 = readJson(storage, V2_STORAGE_KEY);
-        if (isValidProgressV2(v2)) return upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(upgradeV3(upgradeV2(v2)))))))))));
+        if (isValidProgressV2(v2)) return upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(upgradeV3(upgradeV2(v2))))))))))));
         const v1 = readJson(storage, LEGACY_STORAGE_KEY);
-        return isValidProgressV1(v1) ? upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(upgradeV3(upgradeV2(upgradeV1(v1)))))))))))) : defaultProgress();
+        return isValidProgressV1(v1) ? upgradeV13(upgradeV12(upgradeV11(upgradeV10(upgradeV9(upgradeV8(upgradeV7(upgradeV6(upgradeV5(upgradeV4(upgradeV3(upgradeV2(upgradeV1(v1))))))))))))) : defaultProgress();
       } catch {
         return defaultProgress();
       }

@@ -19,6 +19,8 @@ export function debugRows(p: Progress, version?: string): [string, string][] {
   rows.push(['Blocks (+ / −)', `stage ${p.blocks.addition.level} / ${p.blocks.subtraction.level}`]);
   rows.push(['Skip-counting', senseText(p.numbers.skip)]);
   rows.push(['Place value', senseText(p.numbers.place)]);
+  rows.push(['Coins', `level ${p.money.level}${p.money.calibrationLeft > 0 ? `, calibrating ${p.money.calibrationLeft} left` : ''}`]);
+  rows.push(['Dollars', p.dollarsOn ? `level ${p.dollars.level}${p.dollars.calibrationLeft > 0 ? `, calibrating ${p.dollars.calibrationLeft} left` : ''}` : 'not started yet']);
   rows.push(['Stars', String(p.total)]);
   rows.push(['Days in a row', String(p.day.days)]);
   rows.push(['World things', String(p.world.items.length)]);
