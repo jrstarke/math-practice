@@ -1,6 +1,6 @@
 # Dollars (Grade 3 money): a second money ladder
 
-Status: DRAFT, builder check done (2026-12-24: nothing important left), awaiting user approval. Follows `2026-12-22-coins-design.md` (coins levels 1-3) and `2026-12-23-coins-level-4-design.md` (the purse). Research: `docs/research/2026-12-22-coins-and-money.md`.
+Status: BUILT on feat/dollars (2026-12-24; approved by the user, builder check done), awaiting final review and merge. Follows `2026-12-22-coins-design.md` (coins levels 1-3) and `2026-12-23-coins-level-4-design.md` (the purse). Research: `docs/research/2026-12-22-coins-and-money.md`.
 
 ## Intent
 Coins (levels 1-4) are the BC Grade 2 skill: mixed coins to 100¢. **Dollars is the Grade 3 skill**: "fluency with coins and bills to $100, totalling mixed coins and bills, different combinations making the same amount". Her arithmetic is already Grade 3-4 (mult 5, div 6) and she enjoys build-an-amount (the Duolingo "make 0.27" moment). Dollars keeps that game and grows the money: loonie and toonie, then bills, to $100.

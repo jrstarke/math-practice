@@ -158,3 +158,4 @@
   User pushes from the host (container has no GitHub auth). DNS is on Cloudflare (proxied IPs 104.21.x/172.67.x).
   Custom domains are blocked by the container firewall — can't curl them from here.
   14. Coins (2026-12-22, level 4 added 2026-12-24): `cp .context/playwright/money-shots.mjs /tmp/claude-1000/pw/ && cd /tmp/claude-1000/pw && URL=http://localhost:5173 SEEDS=2 node money-shots.mjs` (dev server running). Build-an-amount and count-a-pile at levels 1-4 on six views; level 4 taps every coin until its stack is empty and checks the stack badges. Standalone (not part of shots.mjs); VIEWS='[["ip15",393,852]]' limits views.
+  15. Dollars (2026-12-24): the same `money-shots.mjs` run covers coins levels 1-4 and dollars levels 1-3 (fixture v14, coins settled at 3, dollars calibrating, `dollarsOn` true), on all six views; results show as `dbuild1..dcount3`. To try dollars by hand on a fresh profile: open the app with `?dollarsOn=1&moneyShare=1` (dev only).

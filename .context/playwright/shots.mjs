@@ -11,7 +11,7 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
 const STORAGE_KEY = 'math-practice-progress-v11';
 // Fixtures under the v11 key are read once and upgraded; the app saves (and never again writes v11) under the v12 key.
 const SAVE_KEY = 'math-practice-progress-v12'; // fixtures are v12 records under this key (read once, upgraded)
-const SAVED_KEY = 'math-practice-progress-v13'; // what the app writes (read this to see her saved state)
+const SAVED_KEY = 'math-practice-progress-v14'; // what the app writes (read this to see her saved state)
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const TODAY = ymd(new Date()), YESTERDAY = ymd(new Date(Date.now() - 86_400_000));
 const ATTEMPT_CAP = 20;

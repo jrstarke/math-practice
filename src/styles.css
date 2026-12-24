@@ -589,12 +589,15 @@ button.bill:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 
 .bill-2000 { background: #98cfa4; }
 .bill-5000 { background: #e79a94; }
 .bill-10000 { background: #cfae86; }
-.tray:has(.tray-row) { flex-direction: column; align-items: stretch; gap: 6px; --coin: 46px; }
+.tray:has(.tray-row) { flex-direction: column; align-items: stretch; gap: 6px; --coin: 48px; }
 .tray-row { display: flex; justify-content: space-around; align-items: flex-end; gap: 6px; }
 .tray .bill { min-height: 44px; }
 /* A dollars total: the $ and the point sit in the same grid as the boxes (and in the ghost row, hidden, so Pass's digits line up). */
 .money-tail .blank-boxes { --w: max(0.85em, 22px); }
-.money-tail .blank-boxes.dollars { grid-template-columns: auto repeat(var(--dc), var(--w)) 0.5em repeat(2, var(--w)); align-items: end; }
-.blank-boxes .dollar-sign, .blank-boxes .point { font-weight: 800; text-align: center; line-height: 1; padding-bottom: 2px; }
+.money-tail .blank-boxes.dollars { grid-template-columns: auto repeat(var(--dc), var(--w)) 0.5em repeat(2, var(--w)); }
+.blank-boxes .dollar-sign, .blank-boxes .point { align-self: end; font-weight: 800; text-align: center; line-height: 1; padding-bottom: 2px; }
 .blank-boxes .dollar-sign { padding-right: 0.1em; }
 .blank-boxes.ghost-row .dollar-sign, .blank-boxes.ghost-row .point { visibility: hidden; }
+/* A big dollars pile (bills are wide) would wrap to two tall rows and push the answer boxes off the stage: smaller pieces for 5+ and 6+. */
+.money-problem[data-kind='dollars'] .coin-pile:has(> :nth-child(5)) { --coin: min(40px, 9cqw); gap: 6px; }
+.money-problem[data-kind='dollars'] .coin-pile:has(> :nth-child(6)) { --coin: min(34px, 8cqw); }

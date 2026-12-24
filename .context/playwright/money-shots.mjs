@@ -8,17 +8,20 @@ import { chromium } from 'playwright';
 const URL = process.env.URL ?? 'http://localhost:5173';
 const OUT = '/tmp/claude-1000/pw/out';
 const SEEDS = +(process.env.SEEDS ?? 4);
-const KEY = 'math-practice-progress-v13';
+const KEY = 'math-practice-progress-v14';
 const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
   ['se-tab', 375, 553], ['ip15', 393, 852], ['ip15-land', 852, 393], ['ipad102-p', 810, 1080], ['ipad102-p-tab', 810, 1005], ['ipad102-l-tab', 1080, 740],
 ];
 const op = { level: 1, window: [], calibrationLeft: 10 };
-const fixture = level => ({
-  version: 13, unlocked: ['addition'], addition: { level: 4, window: [], calibrationLeft: 0 }, subtraction: op, multiplication: op, division: op,
+const fixture = (level, dl) => ({
+  version: 14, unlocked: ['addition'], addition: { level: 4, window: [], calibrationLeft: 0 }, subtraction: op, multiplication: op, division: op,
   streak: 0, bestStreak: 0, total: 41, muted: false, installTipShown: true, welcome: null,
   day: { date: null, right: 0, days: 0, lastDone: null, practised: 0 }, hiddenAt: Date.now(),
   world: { items: [], picksUsed: 0, offer: null }, shapes: { addition: op, subtraction: op }, blocks: { addition: op, subtraction: op },
-  numbers: { skip: op, place: op }, money: { level, window: [], calibrationLeft: 10 },
+  numbers: { skip: op, place: op },
+  // coins: the ladder at `level`, calibrating, dollars off. dollars (dl = its level): coins settled at 3, dollars calibrating at dl, on.
+  money: dl ? { level: 3, window: [], calibrationLeft: 0 } : { level, window: [], calibrationLeft: 10 },
+  dollars: { level: dl ?? 1, window: [], calibrationLeft: 10 }, dollarsOn: !!dl,
 });
 
 const check = ([mode, expectTable]) => {
@@ -37,14 +40,14 @@ const check = ([mode, expectTable]) => {
   const pr = r(prob);
   if (!inside(pr, view)) out.push('problem off-screen');
   if (!inside(pr, area)) out.push(`problem outside the problem area (${Math.round(pr.bottom)} vs ${Math.round(area.bottom)})`);
-  for (const c of document.querySelectorAll('.money-problem .coin')) {
+  for (const c of document.querySelectorAll('.money-problem .coin, .money-problem .bill')) {
     const b = r(c);
     if (!inside(b, view) || !inside(b, area)) { out.push('a coin is outside the stage or screen'); break; }
   }
   if (mode === 'build') {
     const table = r(prob.querySelector('.coin-table'));
-    for (const c of prob.querySelectorAll('.coin-table .coin')) if (!inside(r(c), table)) { out.push('a table coin spills out of the table'); break; }
-    if (expectTable !== null && prob.querySelectorAll('.coin-table .coin').length !== expectTable) out.push(`${prob.querySelectorAll('.coin-table .coin').length} coins on the table, not ${expectTable}`);
+    for (const c of prob.querySelectorAll('.coin-table .coin, .coin-table .bill')) if (!inside(r(c), table)) { out.push('a table coin spills out of the table'); break; }
+    if (expectTable !== null && prob.querySelectorAll('.coin-table .coin, .coin-table .bill').length !== expectTable) out.push(`${prob.querySelectorAll('.coin-table .coin, .coin-table .bill').length} coins on the table, not ${expectTable}`);
     if (!document.querySelector('.pad').hidden) out.push('pad shown on a build problem');
     const tray = [...document.querySelectorAll('[data-role="tray-coin"]')];
     if (tray.length < 3) out.push(`${tray.length} tray coins`);
@@ -54,7 +57,7 @@ const check = ([mode, expectTable]) => {
       if (!inside(b, ctl) || !inside(b, view)) out.push('tray coin outside the controls');
       if (!side && b.top < pr.bottom - 1) out.push('tray under the problem');
     }
-    if (prob.dataset.level === "4") {
+    if (prob.dataset.level === "4" && !prob.dataset.kind) {
       for (const c of tray) {
         const badge = c.querySelector(".stack");
         if (!badge) { out.push("a level-4 tray coin has no stack count"); continue; }
@@ -63,6 +66,7 @@ const check = ([mode, expectTable]) => {
         if (badge.textContent === "×0" && c.getAttribute("aria-disabled") !== "true") out.push("an empty stack is not aria-disabled");
       }
     }
+    for (const row of document.querySelectorAll('.tray-row')) if (!inside(r(row), ctl)) out.push('a tray row is outside the controls');
     const chk = document.querySelector('[data-action="check"]');
     if (chk) { const b = r(chk); if (b.height < 44 || !inside(b, view)) out.push(`Check ${Math.round(b.height)}px or off-screen`); }
   } else {
@@ -70,6 +74,7 @@ const check = ([mode, expectTable]) => {
     const cells = [...document.querySelectorAll('[data-role="answer"] .cell')].map(r);
     if (!cells.length) out.push('no answer boxes');
     if (cells.some(c => c.height < 38 || !inside(c, area))) out.push('an answer box is small or outside the stage');
+    for (const e of document.querySelectorAll('[data-role="answer"] .dollar-sign, [data-role="answer"] .point')) if (!inside(r(e), area)) out.push('the $ or the point is outside the stage');
     const keys = [...document.querySelectorAll('.key')].filter(k => k.offsetParent !== null);
     if (keys.some(k => r(k).height < 44)) out.push('a key under 44px');
   }
@@ -78,7 +83,7 @@ const check = ([mode, expectTable]) => {
 
 const browser = await chromium.launch({ channel: 'chromium' });
 let failures = 0;
-async function open(w, h, level, seed) {
+async function open(w, h, level, seed, dl) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 1000 });
   const page = await ctx.newPage();
   const errors = [];
@@ -87,7 +92,7 @@ async function open(w, h, level, seed) {
     localStorage.setItem(key, JSON.stringify(p));
     let first = true; const real = Date.now;
     Date.now = () => (first ? (first = false, s * 7919) : real());
-  }, [fixture(level), seed, KEY]);
+  }, [fixture(level, dl), seed, KEY]);
   await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
     const s = document.createElement('style'); s.textContent = '.robo{transition:none!important}'; document.head.append(s);
   }));
@@ -100,21 +105,25 @@ const tap = (page, sel) => page.dispatchEvent(sel, 'pointerdown');
 for (const [name, w, h] of views) {
   const issues = new Set();
   const seen = new Set();
-  for (const level of [1, 2, 3, 4]) for (const mode of ['build', 'count']) {
+  for (const [kind, level] of [...[1, 2, 3, 4].map(l => ['coins', l]), ...[1, 2, 3].map(l => ['dollars', l])]) for (const mode of ['build', 'count']) {
+    const L = kind === 'dollars' ? 'D' : 'L';
     let done = 0;
     for (let seed = 1; done < SEEDS && seed <= SEEDS * 12; seed++) {
-      const { ctx, page, errors } = await open(w, h, level, seed);
-      const got = await page.$eval('.money-problem', p => p.dataset.mode);
-      if (got !== mode) { await ctx.close(); continue; }
+      const { ctx, page, errors } = await open(w, h, level, seed, kind === 'dollars' ? level : undefined);
+      const got = await page.$eval('.money-problem', p => p.dataset.mode + (p.dataset.kind ? ':dollars' : ''));
+      if (got !== mode + (kind === 'dollars' ? ':dollars' : '')) { await ctx.close(); continue; }
       const first = done++ === 0;
-      const tag = s => `L${level} ${mode} #${done} ${s}`;
+      const tag = s => `${L}${level} ${mode} #${done} ${s}`;
       const add = (s, list) => list.forEach(i => issues.add(`${i} [${tag(s)}]`));
-      const shot = s => first ? page.screenshot({ path: `${OUT}/money-${name}-L${level}-${mode}-${s}.png` }) : null;
-      seen.add(`${mode}${level}`);
+      const shot = s => first ? page.screenshot({ path: `${OUT}/money-${name}-${L}${level}-${mode}-${s}.png` }) : null;
+      seen.add(`${kind === 'dollars' ? 'd' : ''}${mode}${level}`);
       add('fresh', await page.evaluate(check, [mode, mode === 'build' ? 0 : null])); await shot('fresh');
       if (mode === 'build') {
         let want = 20;
-        if (level === 4) { // the purse: tap every coin until its stack is empty (one extra tap each does nothing)
+        if (kind === 'dollars') { // half nickels, half the biggest piece of the level (wide bills stress the table)
+          const big = level === 1 ? 5 : level === 2 ? 2000 : 10000;
+          for (let i = 0; i < 20; i++) await tap(page, `[data-role="tray-coin"][data-value="${i < 10 ? 5 : big}"]`);
+        } else if (level === 4) { // the purse: tap every coin until its stack is empty (one extra tap each does nothing)
           const stacks = await page.$$eval('[data-role="tray-coin"]', els => els.map(e => [e.dataset.value, +e.querySelector(".stack").textContent.slice(1)]));
           want = stacks.reduce((a, [, n]) => a + n, 0);
           for (const [v, n] of stacks) for (let i = 0; i < n + 1; i++) await tap(page, `[data-role="tray-coin"][data-value="${v}"]`);
@@ -148,7 +157,7 @@ for (const [name, w, h] of views) {
       add('errors', errors);
       await ctx.close();
     }
-    if (done < SEEDS) issues.add(`only ${done} ${mode} problems at L${level} [coverage]`);
+    if (done < SEEDS) issues.add(`only ${done} ${mode} problems at ${L}${level} [coverage]`);
   }
   const ok = issues.size === 0;
   if (!ok) failures++;

@@ -28,3 +28,6 @@ Context: brainstorming curriculum item 4 (coins). See `2026-11-20-bc-curriculum-
 - Mint stopped distributing pennies 2013-02-04; the penny is still legal tender and prices stay in 1c steps. Only cash is rounded to the nearest 5c (totals ending 1, 2, 6, 7 round down; 3, 4, 8, 9 round up); card/electronic stay exact. Sources: canada.ca (Mint farewell news 2013, CRA GI-131), consumerprotectionbc.ca (2013).
 - Found nothing on how BC/Ontario classes teach it; BC Gr2-3 content never mentions pennies or rounding.
 - Decision (user, 2026-12-22): keep pennies in levels 1-4; later amounts are multiples of 5c. A cash-rounding puzzle is a possible later extra, not in scope.
+
+## Dollars shipped as the Grade 3 step (2026-12-24)
+- Built as a second ladder ("dollars", levels 1-3: loonie/toonie, then $5/$10/$20 bills, then $50/$100) beside the coin ladder, unlocked the first time coins reach level 3. Amounts are multiples of 5c (no pennies), typed with a fixed decimal point. Design `docs/superpowers/specs/2026-12-24-dollars-design.md`. Nothing new was researched for it; the Grade 3 reading is the earlier BC curriculum finding (money to $100 is Grade 3).
