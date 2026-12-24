@@ -335,3 +335,6 @@ loss pressure, never punish hint use. Character research is the strongest eviden
 
 ## Coins (2026-12-22): built on `feat/coins` (head 2648027), reviewed, awaiting merge decision
 Levels 1–3 done, 1230 tests. Whole-branch review: 0 critical, 2 important (both fixed). Deferred minors: no feedback at the 20-coin cap; table coins under 44px at 9+; aria labels ("penny, 1 cents"); "take off the biggest coin" can undershoot; unreachable count fallback. Not merged or pushed. Before a PR: code-review at high.
+
+## Her state (user pasted 2026-12-24, v13 save)
+add 6, sub 5, mult 5, div 6 (all calibrated), streak 33 (best 206), 850 stars, 5 picks used, world: 1 house, tree, 2 lakes, bush (no friends yet). shapes add 1 / sub 2; blocks add 2 (calibrating) / sub 1; numbers skip 1 / place 1 (both still calibrating). **money: level 2, empty window, calibrationLeft 10 = she has not scored a coin problem yet.** Day record says 2026-12-14, 1 day practised.
