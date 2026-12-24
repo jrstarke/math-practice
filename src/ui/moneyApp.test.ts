@@ -370,3 +370,37 @@ test('dollars build: her pieces survive a re-render and a resize', () => {
   window.dispatchEvent(new Event('resize'));
   expect(onTable(s)).toEqual([5000, 25]);
 });
+
+// ---- Dollars (count) ----
+const cellTexts = (s: S) => [...s.root.querySelectorAll('[data-role="answer"] .cell')].map(c => c.textContent);
+
+test('dollars count: typing the digits of the total in cents is right', () => {
+  const s = dollarsGame('count', 1);
+  s.typeAnswer(target(s));
+  s.tap('[data-key="submit"]');
+  expect(s.saved).toHaveLength(1);
+  expect(s.saved[0].streak).toBe(1);
+});
+
+test('dollars count: too few digits is wrong (the first digit alone reads as cents)', () => {
+  const s = dollarsGame('count', 1);
+  s.typeAnswer(Number(String(target(s))[0]));
+  s.tap('[data-key="submit"]');
+  expect(s.saved).toHaveLength(0);
+});
+
+test.each([1, 2, 3])('dollars count at level %i: the pad takes at most the level box count (3, 4, 5)', level => {
+  const s = dollarsGame('count', level);
+  for (const k of ['1', '2', '3', '4', '5', '6', '7']) s.tap(`[data-key="${k}"]`);
+  expect(cellTexts(s).filter(t => t !== '')).toHaveLength(level + 2);
+});
+
+test('dollars count: Pass says the answer in dollars and fills the ghost digits', () => {
+  const s = dollarsGame('count', 2);
+  s.advance(500);
+  s.tap('[data-action="pass"]');
+  s.advance(5000);
+  expect(bubble(s)).toMatch(/^The answer is \$\d+\.\d\d\.$/);
+  const ghosts = [...s.root.querySelectorAll('[data-role="ghosts"] .cell')].map(c => c.textContent).join('');
+  expect(Number(ghosts)).toBe(target(s));
+});

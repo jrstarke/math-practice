@@ -37,7 +37,7 @@ export function renderMoneyProblem(container: HTMLElement, vm: ProblemViewModel)
     const pile = el('div', { class: 'coin-pile' });
     for (const v of m.pile ?? []) pile.append(coin(v, 'span', {}, dollars));
     root.append(pile, el('div', { class: 'money-ask' }, 'How much money?'),
-      el('div', { class: 'money-tail' }, el('span', { class: 'eq' }, '='), answerBoxes(vm).wrap));
+      el('div', { class: 'money-tail' }, el('span', { class: 'eq' }, '='), answerBoxes(vm, { dollars }).wrap));
   }
   container.replaceChildren(root);
 }

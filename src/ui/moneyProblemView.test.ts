@@ -96,3 +96,20 @@ test('a coin problem has no data-kind', () => {
   renderMoneyProblem(host, vm(build));
   expect(host.querySelector('.money-problem')!.hasAttribute('data-kind')).toBe(false);
 });
+
+test('a dollars count draws the pile (bills as rectangles) and the dollars boxes', () => {
+  const host = document.createElement('div');
+  const p: Problem = { op: '+', a: 0, b: 0, level: 0, money: { kind: 'dollars', mode: 'count', level: 2, answer: 3025, pile: [2000, 1000, 25] } };
+  renderMoneyProblem(host, { ...vm(p), ghosts: { 0: 5, 1: 2, 2: 0, 3: 3 } });
+  expect(host.querySelectorAll('.coin-pile .bill')).toHaveLength(2);
+  expect(host.querySelector('[data-role="answer"] .point')).not.toBeNull();
+  expect(host.querySelector('[data-role="answer"] .dollar-sign')).not.toBeNull();
+  expect([...host.querySelectorAll('[data-role="answer"] .cell')]).toHaveLength(4);
+  expect([...host.querySelectorAll('[data-role="ghosts"] .cell')].map(c => c.textContent)).toEqual(['3', '0', '2', '5']);
+});
+
+test('a coin count draws no sign or point', () => {
+  const host = document.createElement('div');
+  renderMoneyProblem(host, vm(count));
+  expect(host.querySelector('.point')).toBeNull();
+});
