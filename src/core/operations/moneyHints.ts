@@ -1,4 +1,5 @@
 import { digitsOf } from '../arith';
+import { formatCents, pieceName, pieceText, piecesFor } from '../dollars';
 import { coinsFor, passCoins } from '../money';
 import { coinToTry } from '../purse';
 import type { Problem } from '../types';
@@ -16,6 +17,7 @@ const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
  */
 export function solveMoney(p: Problem, table: readonly number[] = []): Step[] {
   const m = p.money!;
+  if (m.kind === 'dollars') return solveDollars(p, table);
   if (m.mode === 'count') {
     const pile = [...(m.pile ?? [])].sort((x, y) => y - x);
     const running: number[] = [];
@@ -43,5 +45,38 @@ export function solveMoney(p: Problem, table: readonly number[] = []): Step[] {
     step(first),
     step(second),
     step(`One way: ${passCoins(m).map(c => `${c}¢`).join(' + ')} = ${m.answer}¢`, { passOnly: true, solved: true }),
+  ];
+}
+
+/** The text for naming a piece to add: coins under $5 get their face ("a toonie ($2.00)"), bills just their name. */
+function addText(v: number): string {
+  const name = pieceName(v);
+  return `Try adding a ${name}${v < 500 ? ` (${pieceText(v)})` : ''}.`;
+}
+
+/** Hints for a dollars problem (same scheme as coins; amounts are shown as dollars). */
+function solveDollars(p: Problem, table: readonly number[]): Step[] {
+  const m = p.money!;
+  if (m.mode === 'count') {
+    const pile = [...(m.pile ?? [])].sort((x, y) => y - x);
+    const running: number[] = [];
+    pile.slice(0, -1).reduce((acc, c) => { running.push(acc + c); return acc + c; }, 0);
+    return [
+      step(`Start with the biggest piece: ${formatCents(pile[0])}.`),
+      step(`${running.map(formatCents).join(', ')} ... what comes next?`),
+      step(`The answer is ${formatCents(m.answer)}.`, { ghosts: digitsOf(m.answer).map((digit, column) => ({ column, digit })), passOnly: true }),
+    ];
+  }
+  const have = sum(table);
+  const left = m.answer - have;
+  const first = have < m.answer ? 'Not enough yet.' : have > m.answer ? 'Too much. Take one off.' : `Your pieces make exactly ${formatCents(m.answer)}. Press Check!`;
+  const second = have > m.answer ? 'Try taking off the biggest piece.'
+    : have === m.answer ? 'Press Check when you are ready.'
+    : addText(Math.max(...piecesFor(m.level).filter(v => v <= left)));
+  const way = passCoins(m).map(pieceText);
+  return [
+    step(first),
+    step(second),
+    step(`One way: ${way.join(' + ')} = ${formatCents(m.answer)}`, { passOnly: true, solved: true }),
   ];
 }

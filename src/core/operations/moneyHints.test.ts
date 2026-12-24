@@ -116,3 +116,59 @@ test('level 4 hint 2 never names a coin the purse has used up', () => {
     }
   }
 });
+
+// ---- Dollars ----
+import { formatCents, makeDollarsProblem, pieceName, piecesFor } from '../dollars';
+
+const dBuild = (answer: number, level: 1 | 2 | 3): Problem => ({ op: '+', a: 0, b: 0, level: 0, money: { kind: 'dollars', mode: 'build', level, answer } });
+const dCount = (pile: number[], level: 1 | 2 | 3): Problem =>
+  ({ op: '+', a: 0, b: 0, level: 0, money: { kind: 'dollars', mode: 'count', level, answer: pile.reduce((a, b) => a + b, 0), pile } });
+
+test('dollars build hint 1: not enough, too much, exact', () => {
+  expect(solveMoney(dBuild(345, 1), [])[0].text).toBe('Not enough yet.');
+  expect(solveMoney(dBuild(345, 1), [200, 200])[0].text).toBe('Too much. Take one off.');
+  expect(solveMoney(dBuild(345, 1), [200, 100, 25, 10, 10])[0].text).toBe('Your pieces make exactly $3.45. Press Check!');
+});
+
+test('dollars build hint 2 names the largest piece that fits', () => {
+  expect(solveMoney(dBuild(345, 1), [])[1].text).toBe('Try adding a toonie ($2.00).');
+  expect(solveMoney(dBuild(345, 1), [200])[1].text).toBe('Try adding a loonie ($1.00).');
+  expect(solveMoney(dBuild(345, 1), [200, 100])[1].text).toBe('Try adding a quarter (25¢).');
+  expect(solveMoney(dBuild(3045, 2), [])[1].text).toBe('Try adding a $20 bill.');
+  expect(solveMoney(dBuild(3045, 2), [2000])[1].text).toBe('Try adding a $10 bill.');
+  expect(solveMoney(dBuild(8730, 3), [])[1].text).toBe('Try adding a $50 bill.');
+  expect(solveMoney(dBuild(345, 1), [200, 200])[1].text).toBe('Try taking off the biggest piece.');
+  expect(solveMoney(dBuild(345, 1), [200, 100, 25, 10, 10])[1].text).toBe('Press Check when you are ready.');
+});
+
+test('dollars build step 3 is pass-only, solved, and shows one way largest first', () => {
+  const a = solveMoney(dBuild(345, 1), [])[2];
+  expect(a.passOnly).toBe(true);
+  expect(a.solved).toBe(true);
+  expect(a.text).toBe('One way: $2.00 + $1.00 + 25¢ + 10¢ + 10¢ = $3.45');
+  expect(solveMoney(dBuild(3045, 2), [])[2].text).toBe('One way: $20 + $10 + 25¢ + 10¢ + 10¢ = $30.45');
+});
+
+test('dollars count hints: biggest piece, running totals, then a pass-only answer with ghost digits', () => {
+  const steps = solveMoney(dCount([100, 200, 25, 10, 10], 1), []);
+  expect(steps[0].text).toBe('Start with the biggest piece: $2.00.');
+  expect(steps[1].text).toBe('$2.00, $3.00, $3.25, $3.35 ... what comes next?');
+  expect(steps[2].text).toBe('The answer is $3.45.');
+  expect(steps[2].passOnly).toBe(true);
+  expect(steps[2].ghosts).toEqual([{ column: 0, digit: 5 }, { column: 1, digit: 4 }, { column: 2, digit: 3 }]);
+});
+
+test('dollars hints for 300 seeds per level: hint 2 names a tray piece that fits, the way sums, two hints then Pass', () => {
+  for (const level of [1, 2, 3] as const) {
+    for (let seed = 1; seed <= 300; seed++) {
+      const p = makeDollarsProblem('build', level, mulberry32(seed));
+      const steps = solveMoney(p, []);
+      expect(hintLimit(steps)).toBe(2);
+      const named = piecesFor(level).filter(v => steps[1].text.startsWith(`Try adding a ${pieceName(v)}`));
+      expect(named).toHaveLength(1);
+      expect(named[0]).toBeLessThanOrEqual(p.money!.answer);
+      expect(named[0]).toBe(Math.max(...piecesFor(level).filter(v => v <= p.money!.answer)));
+      expect(steps[2].text.endsWith(` = ${formatCents(p.money!.answer)}`)).toBe(true);
+    }
+  }
+});
