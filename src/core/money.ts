@@ -1,5 +1,5 @@
 import { MONEY_MAX_STAGE, type OpState } from './adaptive';
-import { dollarsKey, dollarsMatches, dollarsWay } from './dollars';
+import { dollarsKey, dollarsMastered, dollarsMatches, dollarsWay } from './dollars';
 import { canReach, greedyFits, purseWay } from './purse';
 import type { Rng } from './rng';
 import { randInt } from './rng';
@@ -167,4 +167,16 @@ function purseOk(m: Money): boolean {
 export function passCoins(m: Money): number[] {
   if (m.kind === 'dollars') return dollarsWay(m.answer, m.level);
   return m.purse ? purseWay(m.purse, m.answer)! : greedyCoins(m.answer, m.level);
+}
+
+/**
+ * How likely a problem is money, and (given money) that it is dollars. Dollars off: today's share, never dollars (and the
+ * caller draws nothing extra). On: each ladder weighs 1, or 0.25 once mastered; a problem is money with chance
+ * base * (wc + wd) / 2, and a money problem is dollars with chance wd / (wc + wd).
+ */
+export function moneyChances(p: { money: OpState; dollars: OpState; dollarsOn: boolean }, base: number): { money: number; dollars: number } {
+  if (!p.dollarsOn) return { money: moneyShareOf(p.money, base), dollars: 0 };
+  const wc = moneyMastered(p.money) ? MONEY_MASTERED_FACTOR : 1;
+  const wd = dollarsMastered(p.dollars) ? MONEY_MASTERED_FACTOR : 1;
+  return { money: base * (wc + wd) / 2, dollars: wd / (wc + wd) };
 }

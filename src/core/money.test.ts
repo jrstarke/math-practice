@@ -188,3 +188,27 @@ test('moneyMatches, moneyKey and passCoins know dollars problems', () => {
   expect(moneyKey(base('build', 2, 31))).toBe('money:build:31:');
   expect(passCoins(dbuild(345, 1).money!)).toEqual(dollarsWay(345, 1));
 });
+
+// ---- moneyChances ----
+import { moneyChances } from './money';
+const ladder = (level: number, window: number[] = [], calibrationLeft = 0) => ({ level, window, calibrationLeft });
+
+test('moneyChances: dollars off is today\'s share and never dollars', () => {
+  const p = { money: ladder(2, [], 10), dollars: ladder(1, [], 10), dollarsOn: false };
+  expect(moneyChances(p, 1 / 6)).toEqual({ money: moneyShareOf(p.money, 1 / 6), dollars: 0 });
+});
+
+test('moneyChances: both ladders on', () => {
+  const on = { dollars: ladder(1, [], 10), dollarsOn: true };
+  const coinsMastered = ladder(4, [1, 1, 1, 1, 1]);
+  const dollarsMastered = ladder(3, [1, 1, 1, 1, 1]);
+  const a = moneyChances({ ...on, money: ladder(3) }, 1 / 6);
+  expect(a.money).toBeCloseTo(1 / 6);
+  expect(a.dollars).toBeCloseTo(0.5);
+  const b = moneyChances({ ...on, money: coinsMastered }, 1 / 6);
+  expect(b.money).toBeCloseTo((1 / 6) * 0.625);
+  expect(b.dollars).toBeCloseTo(0.8);
+  const c = moneyChances({ dollarsOn: true, money: coinsMastered, dollars: dollarsMastered }, 1 / 6);
+  expect(c.money).toBeCloseTo((1 / 6) * 0.25);
+  expect(c.dollars).toBeCloseTo(0.5);
+});

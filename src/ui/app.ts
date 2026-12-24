@@ -62,6 +62,8 @@ export interface AppDeps {
   numberShare?: number;
   /** The share (0..1) of problems that are coins. Defaults to MONEY_SHARE; tests and the dev URL set it. */
   moneyShare?: number;
+  /** Dev: force the dollars ladder on (?dollarsOn=1), so dollars problems can be reached without playing coins to level 3. */
+  dollarsOn?: boolean;
   /** Copies text for the grown-ups' progress panel; defaults to the clipboard. Tests inject it. */
   copyText?: (text: string) => Promise<boolean>;
   /** Tests only: fix Robo's mode instead of measuring the layout. */
@@ -522,7 +524,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function showNext() {
     const wasTapping = problem !== undefined && (isTapProblem(problem) || isBuildProblem(problem));
-    problem = nextProblem(progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE, deps.moneyShare ?? MONEY_SHARE);
+    problem = nextProblem(deps.dollarsOn ? { ...progress, dollarsOn: true } : progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE, deps.moneyShare ?? MONEY_SHARE);
     table = [];
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };

@@ -1,4 +1,4 @@
-import { MONEY_MAX_STAGE, pickLevel, SENSE_MAX_STAGE, update, type LevelChange } from './adaptive';
+import { DOLLARS_MAX_STAGE, MONEY_MAX_STAGE, pickLevel, SENSE_MAX_STAGE, update, type LevelChange } from './adaptive';
 import { countRightAnswer } from './days';
 import { generate } from './generator';
 import { targetMs } from './levels';
@@ -8,7 +8,8 @@ import type { Rng } from './rng';
 import { score } from './scoring';
 import { blockStageCap, BLOCK_SHARE, makeBlockProblem } from './blocks';
 import { makeShapeProblem, SHAPE_SHARE, stageCap } from './shapes';
-import { makeMoneyProblem, MONEY_COUNT_SHARE, MONEY_SHARE, moneyKey, moneyShareOf } from './money';
+import { makeMoneyProblem, MONEY_COUNT_SHARE, MONEY_SHARE, moneyChances, moneyKey } from './money';
+import { makeDollarsProblem } from './dollars';
 import { makePlaceProblem, makeSkipProblem, NUMBER_SHARE, senseKey, senseShares } from './sense';
 import type { Op, Problem } from './types';
 
@@ -39,11 +40,15 @@ export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare
       return problem;
     }
   }
-  if (moneyShare > 0 && !(p.welcome !== null && p.welcome.left > 0) && rng() < moneyShareOf(p.money, moneyShare)) {
+  const chances = moneyChances(p, moneyShare);
+  if (moneyShare > 0 && !(p.welcome !== null && p.welcome.left > 0) && rng() < chances.money) {
+    const dollars = chances.dollars > 0 && rng() < chances.dollars; // dollars off draws nothing extra
     const mode = rng() < MONEY_COUNT_SHARE ? 'count' : 'build';
-    const level = Math.min(pickLevel(p.money, rng, MONEY_MAX_STAGE), MONEY_MAX_STAGE);
-    let problem = makeMoneyProblem(mode, level, rng);
-    for (let i = 1; i < MAX_TRIES && recent.some(x => same(x, problem)); i++) problem = makeMoneyProblem(mode, level, rng);
+    const stages = dollars ? DOLLARS_MAX_STAGE : MONEY_MAX_STAGE;
+    const level = Math.min(pickLevel(dollars ? p.dollars : p.money, rng, stages), stages);
+    const make = dollars ? makeDollarsProblem : makeMoneyProblem;
+    let problem = make(mode, level, rng);
+    for (let i = 1; i < MAX_TRIES && recent.some(x => same(x, problem)); i++) problem = make(mode, level, rng);
     return problem;
   }
   const op: Op = pickOp(p, rng);
@@ -89,10 +94,17 @@ export function recordResult(p: Progress, problem: Problem, a: AttemptInput, tod
   const dayDone = counted.completed;
   const progress: Progress = { ...p, streak, bestStreak: Math.max(p.bestStreak, streak), total: p.total + (clean ? 1 : 0), welcome, day: counted.streak };
 
+  if (problem.money?.kind === 'dollars') {
+    if (problem.money.level !== p.dollars.level) return { progress, levelChange: 0, unlocked: [], dayDone };
+    const { state } = update(p.dollars, score({ ...a, targetMs: targetMs(problem) }), DOLLARS_MAX_STAGE);
+    progress.dollars = state;
+    return { progress, levelChange: 0, unlocked: [], dayDone };
+  }
   if (problem.money) {
     if (problem.money.level !== p.money.level) return { progress, levelChange: 0, unlocked: [], dayDone };
     const { state } = update(p.money, score({ ...a, targetMs: targetMs(problem) }), MONEY_MAX_STAGE);
     progress.money = state;
+    progress.dollarsOn = p.dollarsOn || state.level >= 3; // dollars starts the first time the coin ladder reaches level 3, and stays
     return { progress, levelChange: 0, unlocked: [], dayDone };
   }
   if (problem.sense) {

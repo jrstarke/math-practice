@@ -31,6 +31,11 @@ function devShare(name: 'shapeShare' | 'blockShare' | 'numberShare' | 'moneyShar
   return v >= 0 && v <= 1 ? v : undefined;
 }
 
+/** Dev only (stripped from builds): ?dollarsOn=1 turns the dollars ladder on without playing coins to level 3. */
+function devDollarsOn(): boolean | undefined {
+  return import.meta.env.DEV && new URLSearchParams(location.search).get('dollarsOn') === '1' ? true : undefined;
+}
+
 mountApp({
   root: document.getElementById('app')!,
   rng: mulberry32(Date.now()),
@@ -44,6 +49,7 @@ mountApp({
   blockShare: devShare('blockShare'),
   numberShare: devShare('numberShare'),
   moneyShare: devShare('moneyShare'),
+  dollarsOn: devDollarsOn(),
 });
 
 registerSW({

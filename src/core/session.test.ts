@@ -617,3 +617,64 @@ test('a level-4 coin problem is not scored while her ladder is at level 3', () =
   const p = { ...at4(), money: settled(3, []) };
   expect(record(p, makeMoneyProblem('build', 4, mulberry32(2)), clean).progress.money).toEqual(p.money);
 });
+
+// ---- Dollars ----
+import { makeDollarsProblem } from './dollars';
+
+const dollarsOn = (over: Partial<Progress> = {}): Progress => ({ ...at4(), money: settled(3), dollars: calibrating(2), dollarsOn: true, ...over });
+
+test('dollars off: only coin problems, however the dollars ladder looks', () => {
+  const p = { ...at4(), money: settled(3), dollars: settled(3), dollarsOn: false };
+  const rng = mulberry32(5);
+  for (let i = 0; i < 200; i++) expect(nextProblem(p, [], rng, 0, 0, NS, 1).money!.kind).toBeUndefined();
+});
+
+test('dollars on: about half the money problems are dollars, each matching its level, about one in four count-a-pile', () => {
+  let dollars = 0, count = 0;
+  const rng = mulberry32(3);
+  for (let i = 0; i < 400; i++) {
+    const m = nextProblem(dollarsOn(), [], rng, 0, 0, NS, 1);
+    expect(matchesLevel(m)).toBe(true);
+    if (m.money!.kind === 'dollars') {
+      dollars++;
+      expect(m.money!.level).toBe(2); // calibrating: her dollars level
+      if (m.money!.mode === 'count') count++;
+    }
+  }
+  expect(dollars / 400).toBeGreaterThan(0.35);
+  expect(dollars / 400).toBeLessThan(0.65);
+  expect(count / dollars).toBeGreaterThan(0.15);
+  expect(count / dollars).toBeLessThan(0.35);
+});
+
+test('a dollars problem at her dollars level updates progress.dollars only; at another level changes nothing; a pass scores 0', () => {
+  const p = dollarsOn();
+  const at = record(p, makeDollarsProblem('build', 2, mulberry32(2)), clean).progress;
+  expect(at.dollars.window).toEqual([1]);
+  expect(at.money).toEqual(p.money);
+  expect(at.addition).toEqual(p.addition);
+  expect(record(p, makeDollarsProblem('build', 3, mulberry32(2)), clean).progress.dollars).toEqual(p.dollars);
+  const passed = record({ ...p, dollars: settled(2) }, makeDollarsProblem('count', 2, mulberry32(4)), { ...clean, passed: true }).progress;
+  expect(passed.dollars.window).toEqual([0]);
+});
+
+test('the coin ladder first reaching level 3 turns dollars on, and it stays on after a drop', () => {
+  let p: Progress = { ...at4(), money: calibrating(2) };
+  expect(p.dollarsOn).toBe(false);
+  p = record(p, makeMoneyProblem('build', 2, mulberry32(1)), clean).progress;
+  expect(p.dollarsOn).toBe(false);
+  p = record(p, makeMoneyProblem('build', 2, mulberry32(2)), clean).progress;
+  expect(p.money.level).toBe(3);
+  expect(p.dollarsOn).toBe(true);
+  p = record(p, makeMoneyProblem('build', 3, mulberry32(3)), { ...clean, passed: true }).progress;
+  expect(p.money.level).toBe(2);
+  expect(p.dollarsOn).toBe(true);
+});
+
+test('same() tells different dollars piles apart', () => {
+  const a = makeDollarsProblem('count', 1, mulberry32(1));
+  expect(same(a, makeDollarsProblem('count', 1, mulberry32(1)))).toBe(true);
+  let other = makeDollarsProblem('count', 1, mulberry32(2));
+  for (let s = 3; same(a, other); s++) other = makeDollarsProblem('count', 1, mulberry32(s));
+  expect(same(a, other)).toBe(false);
+});
