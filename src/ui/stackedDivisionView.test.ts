@@ -42,3 +42,34 @@ test('ghosts, a focused remainder box and its value show', () => {
   expect(box.textContent).toBe('2');
   expect(box.classList.contains('focused')).toBe(true);
 });
+
+test('the remainder boxes sit inside the bracket line in an overlay, not in the dividend row, and there is no scratch row', () => {
+  const host = draw(d(516, 3, 8));
+  const top = host.querySelector('[data-role="top"]')!;
+  expect(top.querySelectorAll('.cell').length).toBe(3);
+  expect(top.querySelector('[data-scratch]')).toBeNull();
+  const layer = host.querySelector('.div-line .scratch-layer')!;
+  expect([...layer.querySelectorAll<HTMLElement>('[data-scratch]')].map(b => b.dataset.scratch)).toEqual(['1', '0']);
+  for (const b of layer.querySelectorAll('[data-scratch]')) expect(b.querySelector(':scope > .scratch-box')).not.toBeNull();
+  expect(host.querySelector('.scratch-row')).toBeNull();
+});
+
+test('the answer row has no lead cell: its cells are the dividend digits, one per place', () => {
+  const host = draw(d(516, 3, 8));
+  expect(host.querySelectorAll('[data-role="answer"] .cell').length).toBe(3);
+  expect(host.querySelectorAll('[data-role="ghosts"] .cell').length).toBe(3);
+});
+
+test('typing in a remainder box never changes what the dividend row reads', () => {
+  const host = draw(d(516, 3, 8), { ...initialEntry(), scratch: { 1: '2', 0: '1' } });
+  expect(host.querySelector('[data-role="top"]')!.textContent).toBe('516');
+  expect(host.querySelector('[data-scratch="1"]')!.textContent).toBe('2');
+  expect(host.querySelector('[data-scratch="0"]')!.textContent).toBe('1');
+});
+
+test('72 ÷ 3 has one remainder box, 345 ÷ 5 = 69 keeps two and leaves the first answer box empty', () => {
+  expect([...draw(d(72, 3, 7)).querySelectorAll<HTMLElement>('[data-scratch]')].map(b => b.dataset.scratch)).toEqual(['0']);
+  const host = draw(d(345, 5, 8), { ...initialEntry(), answer: '69' });
+  expect(host.querySelectorAll('[data-scratch]').length).toBe(2);
+  expect([...host.querySelectorAll('[data-role="answer"] [data-col]')].map(c => c.textContent)).toEqual(['', '6', '9']);
+});

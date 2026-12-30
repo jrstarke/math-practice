@@ -605,9 +605,22 @@ button.bill:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 
 /* Stacked (short) division: answer boxes and remainder boxes over `divisor ) dividend`. The divisor takes the width of the
    blank lead cell the other two rows start with, so the digits line up. */
 .problem.stacked-division { align-items: flex-start; }
-.div-line { display: flex; align-items: center; }
+.problem.stacked-division { --gap: calc(var(--cell) * 0.45); }
+/* Every digit row of the bracket layout has the same gap between its cells, where the small remainder boxes sit; the answer
+   rows start where the dividend's digits do (one divisor-width in). */
+.stacked-division .row { column-gap: var(--gap); }
+.stacked-division .answer-wrap { margin-left: var(--cell); }
+.div-line { display: flex; align-items: center; position: relative; }
 .divisor { width: var(--cell); display: flex; align-items: center; justify-content: center; font-size: calc(var(--cell) * 0.8); font-weight: 800; }
 .row.dividend { border-top: 6px solid var(--ink); border-left: 6px solid var(--ink); border-top-left-radius: 16px; box-sizing: content-box; margin-left: -6px; /* the bracket line is drawn left of the first digit, so the digits stay over the boxes above */ }
+/* The small remainder boxes: an overlay on the dividend row's columns, just under the bar. Each box is centred in the gap before its
+   digit, raised at the previous digit's upper right. The data-scratch element is the 44 x 44 px tap target (it may overlap the
+   neighbouring digits, which are not tappable); the drawn box inside is smaller. */
+.scratch-layer { position: absolute; left: var(--cell); top: 6px; display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); column-gap: var(--gap); pointer-events: none; }
+.scratch.inline { pointer-events: auto; justify-self: start; align-self: start; margin-left: calc(var(--gap) / -2 - 22px); width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; display: flex; justify-content: center; align-items: flex-start; }
+.scratch.inline.focused { border: 0; background: none; box-shadow: none; }
+.scratch.inline .scratch-box { margin-top: 2px; width: calc(var(--cell) * 0.42); height: calc(var(--cell) * 0.42); border: 3px dashed var(--muted); border-radius: 8px; background: rgba(255, 255, 255, 0.6); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; font-size: calc(var(--cell) * 0.3); font-weight: 800; line-height: 1; }
+.scratch.inline.focused .scratch-box { border-style: solid; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 4px rgba(255, 159, 28, 0.25); }
 .div-op-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* A stacked multiplication/division is a column about 3.46 cells + 22px tall, like addition, not the one-line equation the base

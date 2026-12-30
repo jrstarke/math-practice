@@ -2317,3 +2317,9 @@ test('missing factor: a division fact is never shown that way, even at share 1',
   const p = stackedOnly('division', 1);
   for (let seed = 1; seed <= 20; seed++) expect(setup(seed, { factorShare: 1 }, p).q('[data-view="missing-factor"]')).toBeNull();
 });
+
+test('a tap on the inner box of a remainder box focuses it (the whole 44px target is the data-scratch element)', () => {
+  const s = setup(1, {}, stackedOnly('division', 8));
+  s.q('[data-scratch="1"] .scratch-box')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(s.q('[data-scratch="1"]')!.classList.contains('focused')).toBe(true);
+});
