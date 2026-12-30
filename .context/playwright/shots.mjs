@@ -22,6 +22,7 @@ const ATTEMPT_CAP = 20;
 const withShare = q => {
   const p = new URLSearchParams(q.replace(/^\?/, ''));
   for (const k of ['shapeShare', 'blockShare', 'numberShare', 'moneyShare']) if (!p.has(k)) p.set(k, '0');
+  if (!p.has('factorShare')) p.set('factorShare', process.env.FACTOR_SHARE ?? '0'); // FACTOR_SHARE=1 shows every stacked division as `3 × ▢▢ = 516`
   return '?' + p.toString();
 };
 

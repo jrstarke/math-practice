@@ -610,6 +610,10 @@ button.bill:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 
    rows start where the dividend's digits do (one divisor-width in). */
 .stacked-division .row { column-gap: var(--gap); }
 .stacked-division .answer-wrap { margin-left: var(--cell); }
+/* The answer row here has no blank lead cell, so its first cell is a real answer box (the rules above strip the first cell's look). */
+.stacked-division .row.answer-row .cell:first-child { background: var(--card); box-shadow: inset 0 -4px 0 var(--key-shadow); }
+.stacked-division .row.answer-row .cell:first-child:empty { background: rgba(255, 255, 255, 0.55); }
+.stacked-division .answer-row.focused .cell:first-child { box-shadow: inset 0 -4px 0 var(--accent); }
 .div-line { display: flex; align-items: center; position: relative; }
 .divisor { width: var(--cell); display: flex; align-items: center; justify-content: center; font-size: calc(var(--cell) * 0.8); font-weight: 800; }
 .row.dividend { border-top: 6px solid var(--ink); border-left: 6px solid var(--ink); border-top-left-radius: 16px; box-sizing: content-box; margin-left: -6px; /* the bracket line is drawn left of the first digit, so the digits stay over the boxes above */ }
