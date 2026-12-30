@@ -4,17 +4,12 @@ import { el } from './dom';
 import type { ProblemViewModel } from './problemView';
 
 /**
- * Re-render a blank-shape problem: the whole sum on one line, with the blank as the answer boxes in place
- * (`6 + [ ] = 10`, `[ ] + 5 = 12`, `12 = 5 + [ ]`, `8 + 3 = [ ] + 5`). The boxes are the same `.cell`s, `data-role="answer"`
- * row and faded/correct/focused classes the other views use, so typing, shake and the ghost overlay work unchanged.
- * There are always at least BLANK_MIN_BOXES boxes (so a 10 fits, and the count doesn't give away the answer's length),
- * more if the answer is longer (maxAnswerLength); digits fill from the right.
+ * The answer boxes of a one-line problem: a ghost row over an answer row inside `.answer-wrap.blank-wrap`, `maxAnswerLength(p)`
+ * cells wide, highest column on the left (digits fill from the right). Shared by the blank shapes and the missing-factor view.
  */
-export function renderBlankProblem(container: HTMLElement, vm: ProblemViewModel): void {
+export function blankAnswerBoxes(vm: ProblemViewModel): { blank: HTMLElement; cols: number } {
   const { problem: p, entry, ghosts, highlight, phase } = vm;
-  const shape = p.shape ?? 'missing-b';
   const cols = maxAnswerLength(p);
-  const sign = p.op === '-' ? '−' : '+';
 
   // A row of `cols` cells, highest column on the left (the ones digit is column 0).
   const boxRow = (attrs: Record<string, string>, cell: (c: number) => HTMLElement) => {
@@ -41,6 +36,22 @@ export function renderBlankProblem(container: HTMLElement, vm: ProblemViewModel)
     c => el('span', {}, c < typed.length ? typed[typed.length - 1 - c] : ''));
 
   const blank = el('div', { class: 'answer-wrap blank-wrap' }, ghostRow, answer);
+  return { blank, cols };
+}
+
+/**
+ * Re-render a blank-shape problem: the whole sum on one line, with the blank as the answer boxes in place
+ * (`6 + [ ] = 10`, `[ ] + 5 = 12`, `12 = 5 + [ ]`, `8 + 3 = [ ] + 5`). The boxes are the same `.cell`s, `data-role="answer"`
+ * row and faded/correct/focused classes the other views use, so typing, shake and the ghost overlay work unchanged.
+ * There are always at least BLANK_MIN_BOXES boxes (so a 10 fits, and the count doesn't give away the answer's length),
+ * more if the answer is longer (maxAnswerLength); digits fill from the right.
+ */
+export function renderBlankProblem(container: HTMLElement, vm: ProblemViewModel): void {
+  const { problem: p } = vm;
+  const shape = p.shape ?? 'missing-b';
+  const sign = p.op === '-' ? '−' : '+';
+
+  const { blank, cols } = blankAnswerBoxes(vm);
   const num = (n: number) => el('span', { class: 'term' }, String(n));
   const op = () => el('span', { class: 'op', 'data-role': 'op' }, sign);
   const eq = () => el('span', { class: 'eq' }, '=');

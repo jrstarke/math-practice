@@ -2250,3 +2250,70 @@ test('data-stacked marks the problem area for stacked problems only (the picture
   expect(setup(1, {}, stackedOnly('multiplication', 7)).q('[data-role="problem-area"]')!.hasAttribute('data-stacked')).toBe(true);
   expect(setup(1, {}, stackedOnly('multiplication', 6)).q('[data-role="problem-area"]')!.hasAttribute('data-stacked')).toBe(false);
 });
+
+// The missing-factor view of a stacked division (factorShare 1): `3 × ▢▢▢ = 516`, still the division 516 ÷ 3.
+const factorOn = (level = 8) => {
+  const p = stackedOnly('division', level);
+  for (let seed = 1; seed < 600; seed++) {
+    const s = setup(seed, { factorShare: 1 }, p);
+    if (s.q('[data-view="missing-factor"]')) return { seed, p };
+  }
+  throw new Error('no seed found');
+};
+
+test('missing factor: a stacked division reads b × ▢ = a, is still a division, and no bracket is drawn', () => {
+  const { seed, p } = factorOn();
+  const s = setup(seed, { factorShare: 1 }, p);
+  const c = s.current();
+  expect(c.op).toBe('÷');
+  expect(c.a % c.b).toBe(0);
+  expect(s.q('.stacked-division')).toBeNull();
+  expect(s.q('.blank-line .op')!.textContent).toBe('×');
+  expect(s.root.querySelectorAll('[data-role="answer"] [data-col]').length).toBe(String(c.a).length);
+});
+
+test('missing factor: the right answer scores, a wrong one then the right one counts the miss, Pass fills the boxes', () => {
+  const { seed, p } = factorOn();
+  let s = setup(seed, { factorShare: 1 }, p);
+  s.typeAnswer(s.correctAnswer());
+  s.tap('[data-key="submit"]');
+  expect(s.saved[0].streak).toBe(1);
+
+  s = setup(seed, { factorShare: 1 }, p);
+  s.tap('[data-key="1"]');
+  s.tap('[data-key="submit"]');
+  expect(s.saved.length).toBe(0);
+  s.tap('[data-key="back"]');
+  s.typeAnswer(s.correctAnswer());
+  s.tap('[data-key="submit"]');
+  expect(s.saved[0].streak).toBe(0);
+
+  s = setup(seed, { factorShare: 1 }, p);
+  const answer = s.correctAnswer();
+  s.advance(3000); // past the tap guard on a fresh problem
+  s.tap('[data-action="pass"]');
+  s.advance(10_000);
+  const ghosts = [...s.root.querySelectorAll('[data-ghost]')]
+    .sort((x, y) => Number(y.getAttribute('data-ghost')) - Number(x.getAttribute('data-ghost')))
+    .map(e => e.textContent).join('');
+  expect(ghosts).toBe(String(answer));
+});
+
+test('missing factor: a hint opens with words in the bubble', () => {
+  const { seed, p } = factorOn();
+  const s = setup(seed, { factorShare: 1 }, p);
+  s.tap('[data-action="hint"]');
+  expect(s.q('[data-view="missing-factor"]')).not.toBeNull();
+  expect(s.q('[data-role="bubble"]')!.textContent!.length).toBeGreaterThan(0);
+});
+
+test('missing factor: data-stacked is off for the one-line view and on for the bracket', () => {
+  const { seed, p } = factorOn();
+  expect(setup(seed, { factorShare: 1 }, p).q('[data-role="problem-area"]')!.hasAttribute('data-stacked')).toBe(false);
+  expect(setup(seed, { factorShare: 0 }, p).q('[data-role="problem-area"]')!.hasAttribute('data-stacked')).toBe(true);
+});
+
+test('missing factor: a division fact is never shown that way, even at share 1', () => {
+  const p = stackedOnly('division', 1);
+  for (let seed = 1; seed <= 20; seed++) expect(setup(seed, { factorShare: 1 }, p).q('[data-view="missing-factor"]')).toBeNull();
+});

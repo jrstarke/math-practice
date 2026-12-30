@@ -29,6 +29,7 @@ import { createInstallTip, shouldShowInstallTip } from './installTip';
 import { createNumberPad, keyFromKeyboard } from './numberPad';
 import { fitPicture, renderFrames, renderPicture } from './pictureView';
 import { renderColumnProblem, type Phase } from './problemView';
+import { renderMissingFactor } from './missingFactorView';
 import { renderStackedDivision } from './stackedDivisionView';
 import { chooseMode, laneTop, momentSize, peekPosition, placeUp, spotPosition, union, type Box, type RoboMode } from './robo/layout';
 import { createRobo, type MomentPlace } from './robo/robo';
@@ -496,6 +497,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function render() {
     const renderFn = problem.money ? renderMoneyProblem : problem.sense ? renderSenseProblem : problem.form ? renderBlockProblem : problem.shape ? renderBlankProblem
+      : problem.asFactor ? renderMissingFactor
       : (problem.op === '×' || problem.op === '÷') && !isStacked(problem) ? renderHorizontalProblem
       : problem.op === '÷' ? renderStackedDivision : renderColumnProblem;
     const building = isBuildProblem(problem);
@@ -539,7 +541,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
     // are big enough to count and the problem never shrinks when the first hint shows.
     problemArea.toggleAttribute('data-frames', steps.some(s => s.frame));
     // A stacked multiplication or division is a taller column than the one-line equation the picture budget assumes (styles.css).
-    problemArea.toggleAttribute('data-stacked', isStacked(problem));
+    problemArea.toggleAttribute('data-stacked', isStacked(problem) && !problem.asFactor); // the one-line missing factor is not a tall column
     hintsShown = 0;
     wrongChoices = [];
     reveal = revealState(steps, 0);
