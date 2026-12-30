@@ -2,7 +2,7 @@ import { answerOf } from '../core/arith';
 import { localDate } from '../core/days';
 import { focusAnswer, focusScratch, initialEntry, markWrong, pressKey, setScratch, type EntryState, type Key } from '../core/entry';
 import { maxAnswerLength } from '../core/levels';
-import { isStacked } from '../core/stacked';
+import { FACTOR_SHARE, isStacked } from '../core/stacked';
 import type { Progress } from '../core/progress';
 import type { Rng } from '../core/rng';
 import { BLOCK_SHARE } from '../core/blocks';
@@ -58,6 +58,8 @@ export interface AppDeps {
   roboRng?: Rng;
   /** The share (0..1) of addition and subtraction problems that are blank shapes. Defaults to SHAPE_SHARE; tests and the dev URL set it. */
   shapeShare?: number;
+  /** The share (0..1) of stacked divisions shown as a missing factor (`3 × ▢▢ = 516`). Defaults to FACTOR_SHARE; tests and the dev URL set it. */
+  factorShare?: number;
   /** The share (0..1) of addition and subtraction problems shown as base-ten blocks. Defaults to BLOCK_SHARE; tests and the dev URL set it. */
   blockShare?: number;
   /** The share (0..1) of problems that are number sense (skip-counting, place value). Defaults to NUMBER_SHARE; tests and the dev URL set it. */
@@ -527,7 +529,7 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function showNext() {
     const wasTapping = problem !== undefined && (isTapProblem(problem) || isBuildProblem(problem));
-    problem = nextProblem(deps.dollarsOn ? { ...progress, dollarsOn: true } : progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE, deps.moneyShare ?? MONEY_SHARE);
+    problem = nextProblem(deps.dollarsOn ? { ...progress, dollarsOn: true } : progress, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, deps.numberShare ?? NUMBER_SHARE, deps.moneyShare ?? MONEY_SHARE, deps.factorShare ?? FACTOR_SHARE);
     table = [];
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };

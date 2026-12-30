@@ -6,6 +6,7 @@ import { blockStageCap, BLOCK_SHARE } from './blocks';
 import { SHAPE_SHARE } from './shapes';
 import { defaultProgress, opKey, type OpKey, type Progress } from './progress';
 import { mulberry32 } from './rng';
+import { FACTOR_SHARE, isStacked } from './stacked';
 import { nextProblem as nextProblemWithMoney, recordResult, RECENT_LIMIT, same } from './session';
 
 /** The tests written before coins draw no coin problems unless they ask: money share defaults to 0 here. */
@@ -677,4 +678,61 @@ test('same() tells different dollars piles apart', () => {
   let other = makeDollarsProblem('count', 1, mulberry32(2));
   for (let s = 3; same(a, other); s++) other = makeDollarsProblem('count', 1, mulberry32(s));
   expect(same(a, other)).toBe(false);
+});
+
+// The missing-factor view of a stacked division (display only): `asFactor` is set after the problem is picked.
+const divisionOnly = (level: number): Progress => ({
+  ...defaultProgress(), unlocked: ['division'], division: { level, window: [], calibrationLeft: 0 },
+});
+const pickDivision = (level: number, seed: number, factorShare?: number) =>
+  nextProblemWithMoney(divisionOnly(level), [], mulberry32(seed), 0, 0, 0, 0, factorShare);
+
+test('factorShare 1: every stacked division at level 8 is a missing factor, and there are stacked ones', () => {
+  let stacked = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const p = pickDivision(8, seed, 1);
+    if (isStacked(p)) { stacked++; expect(p.asFactor).toBe(true); } else expect(p.asFactor).toBeUndefined();
+  }
+  expect(stacked).toBeGreaterThanOrEqual(20);
+});
+
+test('factorShare 1 never flags a division fact, or any other operation', () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    expect(pickDivision(1, seed, 1).asFactor).toBeUndefined();
+    const near = pickDivision(6, seed, 1); // level 6 sometimes draws a level 7 problem, which does stack
+    expect(near.asFactor === true).toBe(isStacked(near));
+    for (const key of ['multiplication', 'addition'] as const) {
+      const p = { ...defaultProgress(), unlocked: [key], [key]: { level: key === 'addition' ? 4 : 8, window: [], calibrationLeft: 0 } } as Progress;
+      expect(nextProblemWithMoney(p, [], mulberry32(seed), 0, 0, 0, 0, 1).asFactor).toBeUndefined();
+    }
+  }
+});
+
+test('factorShare 0 flags nothing and draws nothing extra; factorShare 1 draws exactly one more for a stacked division', () => {
+  const counted = (seed: number, share: number) => {
+    const r = mulberry32(seed);
+    let calls = 0;
+    const p = nextProblemWithMoney(divisionOnly(8), [], () => { calls++; return r(); }, 0, 0, 0, 0, share);
+    return { p, calls };
+  };
+  let checked = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const off = counted(seed, 0);
+    expect(off.p.asFactor).toBeUndefined();
+    const on = counted(seed, 1);
+    if (isStacked(off.p)) { expect(on.calls).toBe(off.calls + 1); checked++; }
+    else expect(on.calls).toBe(off.calls);
+  }
+  expect(checked).toBeGreaterThan(0);
+});
+
+test('the default share is FACTOR_SHARE, about a third of the stacked divisions', () => {
+  expect(FACTOR_SHARE).toBeCloseTo(1 / 3);
+  let stacked = 0, factor = 0;
+  for (let seed = 1; seed <= 600; seed++) {
+    const p = pickDivision(8, seed);
+    if (isStacked(p)) { stacked++; if (p.asFactor) factor++; }
+  }
+  expect(factor / stacked).toBeGreaterThan(0.25);
+  expect(factor / stacked).toBeLessThan(0.42);
 });

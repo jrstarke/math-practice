@@ -11,6 +11,7 @@ import { makeShapeProblem, SHAPE_SHARE, stageCap } from './shapes';
 import { makeMoneyProblem, MONEY_COUNT_SHARE, MONEY_SHARE, moneyChances, moneyKey } from './money';
 import { makeDollarsProblem } from './dollars';
 import { makePlaceProblem, makeSkipProblem, NUMBER_SHARE, senseKey, senseShares } from './sense';
+import { FACTOR_SHARE, isStacked } from './stacked';
 import type { Op, Problem } from './types';
 
 export const RECENT_LIMIT = 10;
@@ -27,7 +28,7 @@ export interface AttemptInput {
 export const same = (x: Problem, y: Problem) => x.op === y.op && x.a === y.a && x.b === y.b && x.shape === y.shape && x.c === y.c && x.form === y.form && senseKey(x) === senseKey(y) && moneyKey(x) === moneyKey(y);
 
 /** Pick an unlocked operation and a level, and generate a problem not seen in `recent`. */
-export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE, blockShare: number = BLOCK_SHARE, numberShare: number = NUMBER_SHARE, moneyShare: number = MONEY_SHARE): Problem {
+export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare: number = SHAPE_SHARE, blockShare: number = BLOCK_SHARE, numberShare: number = NUMBER_SHARE, moneyShare: number = MONEY_SHARE, factorShare: number = FACTOR_SHARE): Problem {
   if (numberShare > 0 && !(p.welcome !== null && p.welcome.left > 0)) {
     const shares = senseShares(p, numberShare);
     const r = rng();
@@ -79,6 +80,7 @@ export function nextProblem(p: Progress, recent: Problem[], rng: Rng, shapeShare
   for (let i = 1; i < MAX_TRIES && recent.some(r => same(r, problem)); i++) {
     problem = generate(op, level, rng);
   }
+  if (op === '÷' && factorShare > 0 && isStacked(problem) && rng() < factorShare) return { ...problem, asFactor: true };
   return problem;
 }
 

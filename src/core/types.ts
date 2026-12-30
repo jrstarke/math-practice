@@ -52,6 +52,8 @@ export interface Problem {
   b: number;
   level: number;
   shape?: Shape;
+  /** A stacked division shown as the missing factor `b × ▢ = a` instead of the bracket. Display only: the answer is still the quotient. */
+  asFactor?: true;
   stage?: number;
   c?: number;
   /** Block problems only; `stage` is then the block stage. */

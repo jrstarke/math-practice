@@ -15,3 +15,6 @@ export function isStacked(p: Problem): boolean {
   const factors = p.op === '×' ? [p.a, p.b] : p.op === '÷' ? [p.a / p.b, p.b] : [];
   return factors.some(f => digitsOf(f).length >= 2 && !FACT_FACTORS.has(f));
 }
+
+/** The share of stacked divisions shown as a missing factor (`3 × ▢▢ = 516`) instead of the bracket. */
+export const FACTOR_SHARE = 1 / 3;
