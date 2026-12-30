@@ -1,6 +1,6 @@
 # Short division with the remainder inside the bracket, and the missing-factor view
 
-Status: DRAFT, waiting for the user's approval. Builds on `2026-12-24-stacked-mult-div-design.md` (the stacked layout, built and on dev).
+Status: BUILT on feat/short-division-inline (local, not pushed), awaiting the dev check on her iPad. Approved by the user 2026-12-30. Builds on `2026-12-24-stacked-mult-div-design.md` (the stacked layout, built and on dev).
 
 ## Why
 
