@@ -108,7 +108,8 @@ test('moneyShareOf fades when mastered', () => {
 });
 
 // ---- Level 4: the purse ----
-const FALLBACK = { 25: 0, 10: 3, 5: 1, 1: 2 };
+const FALLBACK = { 25: 0, 10: 3, 5: 2, 1: 2 };
+const purseValue = (p: Record<1 | 5 | 10 | 25, number>) => 25 * p[25] + 10 * p[10] + 5 * p[5] + p[1];
 const purseProblem = (answer: number, purse: Record<1 | 5 | 10 | 25, number>, level: 3 | 4 = 4): Problem =>
   ({ op: '+', a: 0, b: 0, level: 0, money: { mode: 'build', level, answer, purse } });
 
@@ -132,6 +133,7 @@ test('level 4 build problems for 1000 seeds carry a purse the limit bites on', (
     expect(sum(Object.values(purse))).toBeLessThanOrEqual(20);
     expect(canReach(purse, [], m.answer)).toBe(true);
     expect(greedyFits(purse, m.answer)).toBe(false);
+    expect(purseValue(purse)).toBeGreaterThan(m.answer); // at least one coin stays spare
     expect(purseWay(purse, m.answer)).not.toBeNull();
     if (m.answer === 37 && JSON.stringify(purse) === JSON.stringify(FALLBACK)) fallbacks++;
   }
@@ -147,6 +149,7 @@ test('moneyMatches rejects a level-4 build that breaks a rule, and a purse anywh
   const { money } = makeMoneyProblem('build', 4, mulberry32(1));
   expect(moneyMatches({ ...base('build', 4, 37) })).toBe(false); // no purse
   expect(moneyMatches(purseProblem(40, { 25: 0, 10: 1, 5: 0, 1: 0 }))).toBe(false); // unreachable
+  expect(moneyMatches(purseProblem(37, { 25: 0, 10: 3, 5: 1, 1: 2 }))).toBe(false); // every coin needed: no spare
   expect(moneyMatches(purseProblem(75, { 25: 3, 10: 0, 5: 0, 1: 0 }))).toBe(false); // greedy fits
   expect(moneyMatches(purseProblem(37, { 25: 0, 10: 3, 5: 1, 1: 17 }))).toBe(false); // 21 coins
   expect(moneyMatches(purseProblem(37, FALLBACK as never, 3))).toBe(false); // a purse on level 3
