@@ -1,6 +1,7 @@
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { mulberry32 } from './core/rng';
+import type { OpKey } from './core/progress';
 import { createStore } from './storage';
 import { mountApp } from './ui/app';
 import { createSound } from './ui/sound';
@@ -37,6 +38,13 @@ function devDollarsOn(): boolean | undefined {
   return import.meta.env.DEV && new URLSearchParams(location.search).get('dollarsOn') === '1' ? true : undefined;
 }
 
+/** Dev and the dev site only (never prod): ?only=addition|subtraction|multiplication|division asks just that operation, for climbing its levels while testing. */
+function devOnlyOp(): OpKey | undefined {
+  if (!(import.meta.env.DEV || location.hostname.startsWith('math-practice-dev.'))) return undefined;
+  const v = new URLSearchParams(location.search).get('only');
+  return v === 'addition' || v === 'subtraction' || v === 'multiplication' || v === 'division' ? v : undefined;
+}
+
 mountApp({
   root: document.getElementById('app')!,
   rng: mulberry32(Date.now()),
@@ -52,6 +60,7 @@ mountApp({
   numberShare: devShare('numberShare'),
   moneyShare: devShare('moneyShare'),
   dollarsOn: devDollarsOn(),
+  onlyOp: devOnlyOp(),
 });
 
 registerSW({

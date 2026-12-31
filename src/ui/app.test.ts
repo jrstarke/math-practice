@@ -2323,3 +2323,33 @@ test('a tap on the inner box of a remainder box focuses it (the whole 44px targe
   s.q('[data-scratch="1"] .scratch-box')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   expect(s.q('[data-scratch="1"]')!.classList.contains('focused')).toBe(true);
 });
+
+// Dev flag ?only=multiplication: only that operation is asked, so its levels can be climbed quickly.
+const allOps = (): Progress => ({
+  ...defaultProgress(),
+  unlocked: ['addition', 'subtraction', 'multiplication', 'division'],
+  addition: { level: 3, window: [], calibrationLeft: 0 },
+  subtraction: { level: 3, window: [], calibrationLeft: 0 },
+  multiplication: { level: 3, window: [], calibrationLeft: 0 },
+  division: { level: 3, window: [], calibrationLeft: 0 },
+});
+const opsSeen = (deps: Partial<Parameters<typeof setup>[1]>) => {
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 40; seed++) seen.add(setup(seed, deps, allOps()).current().op);
+  return seen;
+};
+
+test('only-op flag: without it all four operations come up (so the next test can tell)', () => {
+  expect(opsSeen({}).size).toBeGreaterThan(1);
+});
+
+test('only-op flag: onlyOp multiplication asks nothing but multiplication, even with coins and number sense at share 1', () => {
+  expect([...opsSeen({ onlyOp: 'multiplication', moneyShare: 1, numberShare: 1 })]).toEqual(['×']);
+});
+
+test('only-op flag: an operation that is not unlocked is ignored, so the flag cannot empty the list', () => {
+  const p: Progress = { ...allOps(), unlocked: ['addition', 'subtraction'] };
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 20; seed++) seen.add(setup(seed, { onlyOp: 'multiplication' }, p).current().op);
+  expect([...seen].every(o => o === '+' || o === '-')).toBe(true);
+});
