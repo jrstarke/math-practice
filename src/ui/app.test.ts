@@ -2360,3 +2360,8 @@ test('only-op flag: onlyOp coins asks nothing but coin problems, even with coins
     expect(s.q('.money-problem')).not.toBeNull();
   }
 });
+
+test('only-op flag: coins stay every problem even once the coin ladder is mastered', () => {
+  const p: Progress = { ...allOps(), money: { level: 4, window: [1, 1, 1, 1, 1], calibrationLeft: 0 } };
+  for (let seed = 1; seed <= 40; seed++) expect(setup(seed, { onlyOp: 'coins' }, p).q('.money-problem')).not.toBeNull();
+});
