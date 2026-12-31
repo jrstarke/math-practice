@@ -2353,3 +2353,10 @@ test('only-op flag: an operation that is not unlocked is ignored, so the flag ca
   for (let seed = 1; seed <= 20; seed++) seen.add(setup(seed, { onlyOp: 'multiplication' }, p).current().op);
   expect([...seen].every(o => o === '+' || o === '-')).toBe(true);
 });
+
+test('only-op flag: onlyOp coins asks nothing but coin problems, even with coins set to share 0', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const s = setup(seed, { onlyOp: 'coins', moneyShare: 0, numberShare: 1 }, allOps());
+    expect(s.q('.money-problem')).not.toBeNull();
+  }
+});

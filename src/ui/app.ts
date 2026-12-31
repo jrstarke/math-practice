@@ -69,8 +69,8 @@ export interface AppDeps {
   moneyShare?: number;
   /** Dev: force the dollars ladder on (?dollarsOn=1), so dollars problems can be reached without playing coins to level 3. */
   dollarsOn?: boolean;
-  /** Dev: ask only this operation (?only=multiplication) so its levels can be climbed fast. Ignored if it is not unlocked; coins and number sense are switched off while it is set. */
-  onlyOp?: OpKey;
+  /** Dev: ask only this operation (?only=multiplication) so its levels can be climbed fast. An operation is ignored if it is not unlocked and switches coins and number sense off; 'coins' makes every problem a coin problem (1 in 4 once coins are mastered). */
+  onlyOp?: OpKey | 'coins';
   /** Copies text for the grown-ups' progress panel; defaults to the clipboard. Tests inject it. */
   copyText?: (text: string) => Promise<boolean>;
   /** Tests only: fix Robo's mode instead of measuring the layout. */
@@ -533,9 +533,10 @@ export function mountApp(deps: AppDeps): { destroy(): void } {
 
   function showNext() {
     const wasTapping = problem !== undefined && (isTapProblem(problem) || isBuildProblem(problem));
-    const only = deps.onlyOp !== undefined && progress.unlocked.includes(deps.onlyOp) ? deps.onlyOp : undefined;
+    const coins = deps.onlyOp === 'coins';
+    const only = deps.onlyOp !== undefined && deps.onlyOp !== 'coins' && progress.unlocked.includes(deps.onlyOp) ? deps.onlyOp : undefined;
     const view = only ? { ...progress, unlocked: [only] } : progress;
-    problem = nextProblem(deps.dollarsOn ? { ...view, dollarsOn: true } : view, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, only ? 0 : deps.numberShare ?? NUMBER_SHARE, only ? 0 : deps.moneyShare ?? MONEY_SHARE, deps.factorShare ?? FACTOR_SHARE);
+    problem = nextProblem(deps.dollarsOn ? { ...view, dollarsOn: true } : view, recent, rng, deps.shapeShare ?? SHAPE_SHARE, deps.blockShare ?? BLOCK_SHARE, only || coins ? 0 : deps.numberShare ?? NUMBER_SHARE, coins ? 1 : only ? 0 : deps.moneyShare ?? MONEY_SHARE, deps.factorShare ?? FACTOR_SHARE);
     table = [];
     entry = initialEntry();
     attempt = { wrongSubmits: 0, hintsUsed: 0, passed: false, firstSubmitMs: 0 };

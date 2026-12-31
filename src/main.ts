@@ -38,11 +38,11 @@ function devDollarsOn(): boolean | undefined {
   return import.meta.env.DEV && new URLSearchParams(location.search).get('dollarsOn') === '1' ? true : undefined;
 }
 
-/** Dev and the dev site only (never prod): ?only=addition|subtraction|multiplication|division asks just that operation, for climbing its levels while testing. */
-function devOnlyOp(): OpKey | undefined {
+/** Dev and the dev site only (never prod): ?only=addition|subtraction|multiplication|division|coins asks just that operation (or just coin problems), for climbing its levels while testing. */
+function devOnlyOp(): OpKey | 'coins' | undefined {
   if (!(import.meta.env.DEV || location.hostname.startsWith('math-practice-dev.'))) return undefined;
   const v = new URLSearchParams(location.search).get('only');
-  return v === 'addition' || v === 'subtraction' || v === 'multiplication' || v === 'division' ? v : undefined;
+  return v === 'addition' || v === 'subtraction' || v === 'multiplication' || v === 'division' || v === 'coins' ? v : undefined;
 }
 
 mountApp({
